@@ -58,10 +58,10 @@ tar -tzf "$archive" >/dev/null 2>&1 || die "Invalid archive"
 if tar -tzf "$archive" | awk '/^\// || /(^|\/)\.\.(\/|$)/ {bad=1} END{exit bad?0:1}'; then die "Unsafe archive paths"; fi
 rm -rf "$stage"; mkdir -p "$stage"; tar -xzf "$archive" -C "$stage" --strip-components=1 || die "Extraction failed"
 [ -f "$stage/proton" ] || die "No Proton launcher in archive"; chmod +x "$stage/proton"
-rm -rf "$RT/$name"; mv "$stage" "$RT/$name"; echo "$name" > "$DEF"; echo "[OK] Installed $tag ($name)"
+rm -rf "$RT/${name:?}"; mv "$stage" "$RT/$name"; echo "$name" > "$DEF"; echo "[OK] Installed $tag ($name)"
 }
 gameadd(){
- init; id=$1; exe=$2; [ -n "$id" ] && [ -n "$exe" ] || die "game add ID EXECUTABLE [--runtime NAME]"
+ init; id=$1; exe=$2; if [ -z "$id" ] || [ -z "$exe" ]; then die "game add ID EXECUTABLE [--runtime NAME]"; fi
  valid "$id" || die "Invalid game ID"; [ -f "$exe" ] || die "Executable not found"
  exe=$(cd "$(dirname "$exe")" && pwd)/$(basename "$exe"); shift 2; r=""
  if [ "$1" = --runtime ]; then r=$2; rtpath "$r" >/dev/null; elif [ -n "$1" ]; then die "Unknown option: $1"; fi
@@ -98,7 +98,7 @@ cmd=$1
 case "$cmd" in
  install|update) install_ge;;
  runtime) shift; sub=$1; [ -n "$sub" ] || sub=list; [ "$#" -eq 0 ] || shift; case "$sub" in list) runtimes;; default) runtime_default "$1";; remove) runtime_remove "$1";; *) die "Unknown runtime command";; esac;;
- game) shift; sub=$1; [ -n "$sub" ] || sub=list; [ "$#" -eq 0 ] || shift; case "$sub" in add) gameadd "$@";; list) gamelist;; info) gameinfo "$1";; remove) checkgame "$1"; rm -rf "$GM/$1"; echo "[OK] Registration removed; prefix kept";; launch) id=$1; shift; launch "$id" "$@";; *) die "Unknown game command";; esac;;
+ game) shift; sub=$1; [ -n "$sub" ] || sub=list; [ "$#" -eq 0 ] || shift; case "$sub" in add) gameadd "$@";; list) gamelist;; info) gameinfo "$1";; remove) id=$1; checkgame "$id"; rm -rf "$GM/${id:?}"; echo "[OK] Registration removed; prefix kept";; launch) id=$1; shift; launch "$id" "$@";; *) die "Unknown game command";; esac;;
  run) shift; runexe "$@";;
  prefix) shift; sub=$1; [ -n "$sub" ] || sub=list; [ "$#" -eq 0 ] || shift; case "$sub" in list) plist;; reset) preset "$@";; delete) pdelete "$@";; backup) pbackup "$@";; restore) prestore "$@";; *) die "Unknown prefix command";; esac;;
  doctor) shift; doctor "$1";;
