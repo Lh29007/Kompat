@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 SRC="$ROOT/proton-cli"
 DEST_DIR=$(printenv PROTONCLI_INSTALL_DIR || true); [ -n "$DEST_DIR" ] || DEST_DIR=/usr/local/bin
 [ -f "$SRC" ] || { echo "Missing $SRC" >&2; exit 1; }
