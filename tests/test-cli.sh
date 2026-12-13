@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT HUP INT TERM
+export HOME="$TMP/home" XDG_DATA_HOME="$TMP/home/.local/share" XDG_CONFIG_HOME="$TMP/home/.config"
+mkdir -p "$HOME/Games" "$HOME/mock"
+printf '#!/bin/sh\nprintf "MOCK:%s\\n" "$*" >> "$MOCK_LOG"\nprintf "PREFIX:%s\\n" "$STEAM_COMPAT_DATA_PATH" >> "$MOCK_LOG"\n' > "$HOME/mock/proton"
+chmod +x "$HOME/mock/proton"; export MOCK_LOG="$TMP/mock.log"; : > "$MOCK_LOG"
+printf 'fake exe\n' > "$HOME/Games/game.exe"
+CLI="$ROOT/proton-cli"; sh -n "$CLI"; sh -n "$ROOT/install.sh"
+"$CLI" version | grep -q 0.7.0
+"$CLI" game add alpha "$HOME/Games/game.exe"
+mkdir -p "$XDG_DATA_HOME/proton-cli/runtimes/mock"; cp "$HOME/mock/proton" "$XDG_DATA_HOME/proton-cli/runtimes/mock/proton"
+"$CLI" runtime default mock; "$CLI" runtime list | grep -q mock
+"$CLI" game list | grep -q alpha; "$CLI" game info alpha | grep -q game.exe
+"$CLI" game launch alpha --test-arg
+grep -q 'MOCK:run' "$MOCK_LOG"; grep -q 'PREFIX:' "$MOCK_LOG"
+"$CLI" prefix list | grep -q alpha
+"$CLI" prefix backup alpha "$TMP/alpha.tar.gz"; test -s "$TMP/alpha.tar.gz"
+"$CLI" prefix reset alpha --yes; "$CLI" prefix restore alpha "$TMP/alpha.tar.gz" --yes
+"$CLI" logs alpha | grep -q alpha; "$CLI" game remove alpha
+if "$CLI" game info alpha >/dev/null 2>&1; then exit 1; fi
+"$CLI" runtime remove mock
+if "$CLI" runtime list | grep -q mock; then exit 1; fi
+"$CLI" doctor >/dev/null
+echo "All ProtonCLI integration tests passed."

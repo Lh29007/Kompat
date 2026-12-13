@@ -1,0 +1,9 @@
+runtimes/
+prefixes/
+games/
+logs/
+cache/
+config/
+*.log
+*.tar.gz
+*.tmp

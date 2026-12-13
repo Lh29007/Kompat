@@ -1,0 +1,108 @@
+#!/bin/sh
+set -e
+VERSION=0.7.0-experimental
+DATA_HOME=$(printenv XDG_DATA_HOME || true); [ -n "$DATA_HOME" ] || DATA_HOME="$HOME/.local/share"
+CONF_HOME=$(printenv XDG_CONFIG_HOME || true); [ -n "$CONF_HOME" ] || CONF_HOME="$HOME/.config"
+BASE="$DATA_HOME/proton-cli"; CFG="$CONF_HOME/proton-cli"
+RT="$BASE/runtimes"; GM="$BASE/games"; PX="$BASE/prefixes"; LG="$BASE/logs"; CA="$BASE/cache"; DEF="$CFG/default-runtime"
+die(){ echo "proton-cli: $*" >&2; exit 1; }
+init(){ mkdir -p "$RT" "$GM" "$PX" "$LG" "$CA" "$CFG"; }
+valid(){ case "$1" in ""|*[!A-Za-z0-9._-]*|.*|*..*) return 1;; *) return 0;; esac; }
+conf(){ echo "$GM/$1/game.conf"; }
+prefix(){ echo "$PX/$1"; }
+val(){ [ -f "$2" ] && sed -n "s/^$1=//p" "$2" | sed -n '1p'; }
+checkgame(){ valid "$1" || die "Invalid game ID"; [ -f "$(conf "$1")" ] || die "Unknown game: $1"; }
+rtpath(){ valid "$1" || die "Invalid runtime name"; [ -x "$RT/$1/proton" ] || die "Runtime missing or proton not executable: $1"; echo "$RT/$1"; }
+defrt(){
+ if [ -f "$DEF" ]; then n=$(sed -n '1p' "$DEF"); if valid "$n" && [ -x "$RT/$n/proton" ]; then echo "$n"; return; fi; fi
+ for d in "$RT"/*; do [ -x "$d/proton" ] && { basename "$d"; return; }; done
+ return 1
+}
+getrt(){ n=$(val runtime "$(conf "$1")" || true); [ -n "$n" ] || n=$(defrt || true); [ -n "$n" ] || die "No Proton runtime. Run proton-cli install"; rtpath "$n"; }
+help(){ cat <<'EOF'
+ProtonCLI 0.7.0-experimental
+install | update
+runtime list | default [NAME] | remove NAME
+game add ID EXECUTABLE [--runtime NAME]
+game list | info ID | remove ID | launch ID [ARGS...]
+run EXECUTABLE [ARGS...]
+prefix list | reset ID --yes | delete ID --yes
+prefix backup ID [FILE.tar.gz] | restore ID FILE.tar.gz --yes
+doctor [--vulkan] | logs [ID] | version | help
+EOF
+}
+runtimes(){
+ init; echo "Installed runtimes:"; found=0
+ for d in "$RT"/*; do [ -x "$d/proton" ] || continue; n=$(basename "$d"); mark=" "; [ "$(cat "$DEF" 2>/dev/null || true)" = "$n" ] && mark="*"; echo " $mark $n"; found=1; done
+ [ "$found" = 1 ] || echo " (none)"
+}
+install_ge(){
+ command -v curl >/dev/null 2>&1 || die "curl required"; command -v python3 >/dev/null 2>&1 || die "python3 required"; command -v tar >/dev/null 2>&1 || die "tar required"
+ [ "$(uname -m)" = x86_64 ] || die "GE-Proton installer currently supports x86_64 only"
+ init; meta="$CA/ge-release.json"; curl -fsSL --retry 3 https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest -o "$meta" || die "GitHub API request failed"
+ release=$(python3 - "$meta" <<'PY'
+import json,sys
+d=json.load(open(sys.argv[1],encoding="utf-8"))
+a=[x for x in d.get("assets",[]) if x.get("name","").startswith("GE-Proton") and x.get("name","").endswith(".tar.gz")]
+if not a: raise SystemExit("No GE-Proton archive found")
+print(d.get("tag_name","unknown")); print(a[0]["name"]); print(a[0]["browser_download_url"])
+PY
+) || die "Could not parse release metadata"
+tag=$(echo "$release" | sed -n '1p'); file=$(echo "$release" | sed -n '2p'); url=$(echo "$release" | sed -n '3p'); name=$(echo "$file" | sed 's/\.tar\.gz$//')
+valid "$name" || die "Unsafe runtime name"; archive="$CA/$file"; stage="$RT/.stage-$name-$$"
+if [ ! -s "$archive" ]; then
+ if command -v aria2c >/dev/null 2>&1; then aria2c -x 8 -s 8 -k 1M --file-allocation=none -d "$CA" -o "$file" "$url" || die "aria2c download failed"
+ else curl -fL --retry 3 -o "$archive" "$url" || die "Download failed"; fi
+fi
+tar -tzf "$archive" >/dev/null 2>&1 || die "Invalid archive"
+if tar -tzf "$archive" | awk '/^\// || /(^|\/)\.\.(\/|$)/ {bad=1} END{exit bad?0:1}'; then die "Unsafe archive paths"; fi
+rm -rf "$stage"; mkdir -p "$stage"; tar -xzf "$archive" -C "$stage" --strip-components=1 || die "Extraction failed"
+[ -f "$stage/proton" ] || die "No Proton launcher in archive"; chmod +x "$stage/proton"
+rm -rf "$RT/$name"; mv "$stage" "$RT/$name"; echo "$name" > "$DEF"; echo "[OK] Installed $tag ($name)"
+}
+gameadd(){
+ init; id=$1; exe=$2; [ -n "$id" ] && [ -n "$exe" ] || die "game add ID EXECUTABLE [--runtime NAME]"
+ valid "$id" || die "Invalid game ID"; [ -f "$exe" ] || die "Executable not found"
+ exe=$(cd "$(dirname "$exe")" && pwd)/$(basename "$exe"); shift 2; r=""
+ if [ "$1" = --runtime ]; then r=$2; rtpath "$r" >/dev/null; elif [ -n "$1" ]; then die "Unknown option: $1"; fi
+ [ ! -e "$GM/$id" ] || die "Game already registered: $id"; mkdir -p "$GM/$id"; printf 'id=%s\nexe=%s\nruntime=%s\n' "$id" "$exe" "$r" > "$(conf "$id")"; echo "[OK] Registered $id"
+}
+gamelist(){ init; found=0; echo "Registered games:"; for d in "$GM"/*; do [ -f "$d/game.conf" ] || continue; printf '  %-18s %s\n' "$(basename "$d")" "$(val exe "$d/game.conf")"; found=1; done; [ "$found" = 1 ] || echo " (none)"; }
+gameinfo(){ checkgame "$1"; f=$(conf "$1"); printf 'ID: %s\nExecutable: %s\nRuntime: %s\nPrefix: %s\n' "$1" "$(val exe "$f")" "$(val runtime "$f")" "$(prefix "$1")"; }
+launch(){
+ id=$1; shift; checkgame "$id"; f=$(conf "$id"); exe=$(val exe "$f"); [ -f "$exe" ] || die "Executable missing: $exe"; rt=$(getrt "$id"); p=$(prefix "$id"); mkdir -p "$p/pfx" "$LG"
+ log="$LG/$id-$(date -u '+%Y%m%dT%H%M%SZ').log"; export STEAM_COMPAT_DATA_PATH="$p" STEAM_COMPAT_CLIENT_INSTALL_PATH="$BASE" WINEPREFIX="$p/pfx"
+ (cd "$(dirname "$exe")"; "$rt/proton" run "$exe" "$@") > "$log" 2>&1; status=$?; cat "$log"; [ "$status" = 0 ] || die "Proton exited $status; log: $log"
+}
+runexe(){
+ exe=$1; [ -f "$exe" ] || die "Executable not found"; exe=$(cd "$(dirname "$exe")" && pwd)/$(basename "$exe")
+ id=$(basename "$exe" | sed 's/\.[^.]*$//' | tr -c 'A-Za-z0-9._-' '-'); [ -n "$id" ] || id=program
+ [ -f "$(conf "$id")" ] || gameadd "$id" "$exe"; shift; launch "$id" "$@"
+}
+plist(){ init; found=0; echo "Prefixes:"; for d in "$PX"/*; do [ -d "$d" ] || continue; basename "$d"; found=1; done; [ "$found" = 1 ] || echo " (none)"; }
+preset(){ [ "$2" = --yes ] || die "Pass --yes to confirm"; valid "$1" || die "Invalid ID"; d=$(prefix "$1"); [ -d "$d" ] || die "Prefix not found"; rm -rf "$d"; mkdir -p "$d"; echo "[OK] Reset $1"; }
+pdelete(){ [ "$2" = --yes ] || die "Pass --yes to confirm"; valid "$1" || die "Invalid ID"; d=$(prefix "$1"); [ -d "$d" ] || die "Prefix not found"; rm -rf "$d"; echo "[OK] Deleted $1"; }
+pbackup(){ id=$1; valid "$id" || die "Invalid ID"; d=$(prefix "$id"); [ -d "$d" ] || die "Prefix not found"; out=$2; [ -n "$out" ] || out="$CA/$id-prefix-$(date -u '+%Y%m%dT%H%M%SZ').tar.gz"; case "$out" in *.tar.gz);; *) die "Use .tar.gz";; esac; mkdir -p "$(dirname "$out")"; tar -czf "$out" -C "$PX" "$id"; echo "[OK] Backup: $out"; }
+prestore(){ id=$1; a=$2; [ "$3" = --yes ] || die "Pass --yes to confirm"; valid "$id" || die "Invalid ID"; [ -s "$a" ] || die "Archive missing"; tar -tzf "$a" >/dev/null 2>&1 || die "Invalid archive"; tar -tzf "$a" | awk -v id="$id" '$0==id || index($0,id "/")==1{next}{bad=1}END{exit bad?0:1}' || die "Archive contains unexpected paths"; rm -rf "$(prefix "$id")"; mkdir -p "$PX"; tar -xzf "$a" -C "$PX"; echo "[OK] Restored $id"; }
+doctor(){
+ init; printf 'ProtonCLI %s\nHost: %s %s\nData: %s\n' "$VERSION" "$(uname -sr)" "$(uname -m)" "$BASE"
+ for c in curl tar gzip python3 file git; do command -v "$c" >/dev/null 2>&1 && echo "[OK] $c" || echo "[MISSING] $c"; done
+ command -v aria2c >/dev/null 2>&1 && echo "[OK] aria2c" || echo "[INFO] aria2c absent; curl fallback"
+ if command -v lspci >/dev/null 2>&1; then lspci | grep -Ei 'vga|3d|display' || true; else echo "[INFO] pciutils absent"; fi
+ if command -v vulkaninfo >/dev/null 2>&1; then vulkaninfo --summary >/dev/null 2>&1 && echo "[OK] Vulkan query" || echo "[FAIL] Vulkan query"; else echo "[INFO] Install vulkan-tools for Vulkan checks"; fi
+ runtimes; df -h "$BASE" 2>/dev/null | sed -n '1,2p' || true
+}
+showlogs(){ id=$1; if [ -n "$id" ]; then valid "$id" || die "Invalid ID"; set -- "$LG/$id"-*.log; else set -- "$LG"/*.log; fi; found=0; for f do [ -f "$f" ] || continue; echo "$f"; found=1; done; [ "$found" = 1 ] || echo "No logs"; }
+cmd=$1
+case "$cmd" in
+ install|update) install_ge;;
+ runtime) shift; sub=$1; [ -n "$sub" ] || sub=list; [ "$#" -eq 0 ] || shift; case "$sub" in list) runtimes;; default) runtime_default "$1";; remove) runtime_remove "$1";; *) die "Unknown runtime command";; esac;;
+ game) shift; sub=$1; [ -n "$sub" ] || sub=list; [ "$#" -eq 0 ] || shift; case "$sub" in add) gameadd "$@";; list) gamelist;; info) gameinfo "$1";; remove) checkgame "$1"; rm -rf "$GM/$1"; echo "[OK] Registration removed; prefix kept";; launch) id=$1; shift; launch "$id" "$@";; *) die "Unknown game command";; esac;;
+ run) shift; runexe "$@";;
+ prefix) shift; sub=$1; [ -n "$sub" ] || sub=list; [ "$#" -eq 0 ] || shift; case "$sub" in list) plist;; reset) preset "$@";; delete) pdelete "$@";; backup) pbackup "$@";; restore) prestore "$@";; *) die "Unknown prefix command";; esac;;
+ doctor) shift; doctor "$1";;
+ logs) shift; showlogs "$1";;
+ version|--version|-v) echo "proton-cli $VERSION";;
+ help|--help|-h|"") help;;
+ *) die "Unknown command: $cmd";;
+esac
