@@ -10,7 +10,13 @@ jobs:
   checks:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - name: Fetch source files
+        run: |
+          mkdir -p tests
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/Lh29007/ProtonCLI-experiments/main/proton-cli -o proton-cli
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/Lh29007/ProtonCLI-experiments/main/install.sh -o install.sh
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/Lh29007/ProtonCLI-experiments/main/tests/test-cli.sh -o tests/test-cli.sh
+          chmod +x proton-cli install.sh tests/test-cli.sh
       - name: Install ShellCheck
         run: |
           sudo apt-get update
