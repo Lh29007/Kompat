@@ -10,12 +10,12 @@ jobs:
   checks:
     runs-on: ubuntu-24.04
     steps:
-      - name: Fetch source files
+      - name: Fetch exact commit source files
         run: |
           mkdir -p tests
-          curl --fail --location --retry 3 https://raw.githubusercontent.com/Lh29007/ProtonCLI-experiments/main/proton-cli -o proton-cli
-          curl --fail --location --retry 3 https://raw.githubusercontent.com/Lh29007/ProtonCLI-experiments/main/install.sh -o install.sh
-          curl --fail --location --retry 3 https://raw.githubusercontent.com/Lh29007/ProtonCLI-experiments/main/tests/test-cli.sh -o tests/test-cli.sh
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/Lh29007/ProtonCLI-experiments/$GITHUB_SHA/proton-cli" -o proton-cli
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/Lh29007/ProtonCLI-experiments/$GITHUB_SHA/install.sh" -o install.sh
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/Lh29007/ProtonCLI-experiments/$GITHUB_SHA/tests/test-cli.sh" -o tests/test-cli.sh
           chmod +x proton-cli install.sh tests/test-cli.sh
       - name: Install ShellCheck
         run: |
