@@ -72,7 +72,8 @@ gameinfo(){ checkgame "$1"; f=$(conf "$1"); printf 'ID: %s\nExecutable: %s\nRunt
 launch(){
  id=$1; shift; checkgame "$id"; f=$(conf "$id"); exe=$(val exe "$f"); [ -f "$exe" ] || die "Executable missing: $exe"; rt=$(getrt "$id"); p=$(prefix "$id"); mkdir -p "$p/pfx" "$LG"
  log="$LG/$id-$(date -u '+%Y%m%dT%H%M%SZ').log"; export STEAM_COMPAT_DATA_PATH="$p" STEAM_COMPAT_CLIENT_INSTALL_PATH="$BASE" WINEPREFIX="$p/pfx"
- (cd "$(dirname "$exe")"; "$rt/proton" run "$exe" "$@") > "$log" 2>&1; status=$?; cat "$log"; [ "$status" = 0 ] || die "Proton exited $status; log: $log"
+ if (cd "$(dirname "$exe")"; "$rt/proton" run "$exe" "$@") > "$log" 2>&1; then status=0; else status=$?; fi
+ cat "$log"; [ "$status" = 0 ] || die "Proton exited $status; log: $log"
 }
 runexe(){
  exe=$1; [ -f "$exe" ] || die "Executable not found"; exe=$(cd "$(dirname "$exe")" && pwd)/$(basename "$exe")
