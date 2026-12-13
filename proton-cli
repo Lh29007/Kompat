@@ -18,6 +18,20 @@ defrt(){
  for d in "$RT"/*; do [ -x "$d/proton" ] && { basename "$d"; return; }; done
  return 1
 }
+runtime_default(){
+ init
+ if [ -z "$1" ]; then defrt || echo "No default runtime"; return; fi
+ rtpath "$1" >/dev/null
+ echo "$1" > "$DEF"
+ echo "[OK] Default runtime: $1"
+}
+runtime_remove(){
+ [ -n "$1" ] || die "Usage: runtime remove NAME"
+ rtpath "$1" >/dev/null
+ [ "$(cat "$DEF" 2>/dev/null || true)" != "$1" ] || rm -f "$DEF"
+ rm -rf "$RT/${1:?}"
+ echo "[OK] Removed runtime $1"
+}
 getrt(){ n=$(val runtime "$(conf "$1")" || true); [ -n "$n" ] || n=$(defrt || true); [ -n "$n" ] || die "No Proton runtime. Run proton-cli install"; rtpath "$n"; }
 help(){ cat <<'EOF'
 ProtonCLI 0.7.0-experimental
