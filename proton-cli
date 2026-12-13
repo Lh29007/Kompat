@@ -52,27 +52,40 @@ runtimes(){
 }
 install_ge(){
  command -v curl >/dev/null 2>&1 || die "curl required"; command -v python3 >/dev/null 2>&1 || die "python3 required"; command -v tar >/dev/null 2>&1 || die "tar required"
- [ "$(uname -m)" = x86_64 ] || die "GE-Proton installer currently supports x86_64 only"
+ arch=$(uname -m)
+ case "$arch" in x86_64|aarch64) ;; *) die "Unsupported host architecture: $arch (supported: x86_64, aarch64)";; esac
  init; meta="$CA/ge-release.json"; curl -fsSL --retry 3 https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest -o "$meta" || die "GitHub API request failed"
- release=$(python3 - "$meta" <<'PY'
+ release=$(python3 - "$meta" "$arch" <<'PY'
 import json,sys
 d=json.load(open(sys.argv[1],encoding="utf-8"))
-a=[x for x in d.get("assets",[]) if x.get("name","").startswith("GE-Proton") and x.get("name","").endswith(".tar.gz")]
-if not a: raise SystemExit("No GE-Proton archive found")
+arch=sys.argv[2]
+assets=[x for x in d.get("assets",[]) if x.get("name","").startswith("GE-Proton") and x.get("name","").endswith(".tar.gz")]
+def matches(asset):
+    name=asset.get("name","").lower()
+    arm=("aarch64" in name or "arm64" in name)
+    return arm if arch == "aarch64" else not arm
+a=[x for x in assets if matches(x)]
+if not a:
+    raise SystemExit("No GE-Proton archive matching host architecture: "+arch)
+a.sort(key=lambda x:x.get("name",""))
 print(d.get("tag_name","unknown")); print(a[0]["name"]); print(a[0]["browser_download_url"])
 PY
-) || die "Could not parse release metadata"
-tag=$(echo "$release" | sed -n '1p'); file=$(echo "$release" | sed -n '2p'); url=$(echo "$release" | sed -n '3p'); name=$(echo "$file" | sed 's/\.tar\.gz$//')
-valid "$name" || die "Unsafe runtime name"; archive="$CA/$file"; stage="$RT/.stage-$name-$$"
-if [ ! -s "$archive" ]; then
- if command -v aria2c >/dev/null 2>&1; then aria2c -x 8 -s 8 -k 1M --file-allocation=none -d "$CA" -o "$file" "$url" || die "aria2c download failed"
- else curl -fL --retry 3 -o "$archive" "$url" || die "Download failed"; fi
-fi
-tar -tzf "$archive" >/dev/null 2>&1 || die "Invalid archive"
-if tar -tzf "$archive" | awk '/^\// || /(^|\/)\.\.(\/|$)/ {bad=1} END{exit bad?0:1}'; then die "Unsafe archive paths"; fi
-rm -rf "$stage"; mkdir -p "$stage"; tar -xzf "$archive" -C "$stage" --strip-components=1 || die "Extraction failed"
-[ -f "$stage/proton" ] || die "No Proton launcher in archive"; chmod +x "$stage/proton"
-rm -rf "$RT/${name:?}"; mv "$stage" "$RT/$name"; echo "$name" > "$DEF"; echo "[OK] Installed $tag ($name)"
+ ) || die "Could not find a GE-Proton archive for $arch"
+ tag=$(echo "$release" | sed -n '1p'); file=$(echo "$release" | sed -n '2p'); url=$(echo "$release" | sed -n '3p'); name=$(echo "$file" | sed 's/\.tar\.gz$//')
+ case "$arch:$file" in
+  x86_64:*aarch64*|x86_64:*arm64*) die "Refusing ARM archive on x86_64 host";;
+  aarch64:*) case "$file" in *aarch64*|*arm64*) ;; *) die "Refusing non-ARM archive on aarch64 host";; esac;;
+ esac
+ valid "$name" || die "Unsafe runtime name"; archive="$CA/$file"; stage="$RT/.stage-$name-$$"
+ if [ ! -s "$archive" ]; then
+  if command -v aria2c >/dev/null 2>&1; then aria2c -x 8 -s 8 -k 1M --file-allocation=none -d "$CA" -o "$file" "$url" || die "aria2c download failed"
+  else curl -fL --retry 3 -o "$archive" "$url" || die "Download failed"; fi
+ fi
+ tar -tzf "$archive" >/dev/null 2>&1 || die "Invalid archive"
+ if tar -tzf "$archive" | awk '/^\\// || /(^|\\/)\\.\\.(\\/|$)/ {bad=1} END{exit bad?0:1}'; then die "Unsafe archive paths"; fi
+ rm -rf "$stage"; mkdir -p "$stage"; tar -xzf "$archive" -C "$stage" --strip-components=1 || die "Extraction failed"
+ [ -f "$stage/proton" ] || die "No Proton launcher in archive"; chmod +x "$stage/proton"
+ rm -rf "$RT/${name:?}"; mv "$stage" "$RT/$name"; echo "$name" > "$DEF"; echo "[OK] Installed $tag ($name, $arch)"
 }
 gameadd(){
  init; id=$1; exe=$2; if [ -z "$id" ] || [ -z "$exe" ]; then die "game add ID EXECUTABLE [--runtime NAME]"; fi
