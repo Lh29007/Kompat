@@ -1,11 +1,15 @@
 #!/bin/sh
 set -eu
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 export HOME="$TMP/home" XDG_DATA_HOME="$TMP/home/.local/share" XDG_CONFIG_HOME="$TMP/home/.config"
 mkdir -p "$HOME/Games" "$HOME/mock"
-printf '#!/bin/sh\nprintf "MOCK:%s\\n" "$*" >> "$MOCK_LOG"\nprintf "PREFIX:%s\\n" "$STEAM_COMPAT_DATA_PATH" >> "$MOCK_LOG"\n' > "$HOME/mock/proton"
+cat > "$HOME/mock/proton" <<'MOCK'
+#!/bin/sh
+printf 'MOCK:%s\n' "$*" >> "$MOCK_LOG"
+printf 'PREFIX:%s\n' "$STEAM_COMPAT_DATA_PATH" >> "$MOCK_LOG"
+MOCK
 chmod +x "$HOME/mock/proton"; export MOCK_LOG="$TMP/mock.log"; : > "$MOCK_LOG"
 printf 'fake exe\n' > "$HOME/Games/game.exe"
 CLI="$ROOT/proton-cli"; sh -n "$CLI"; sh -n "$ROOT/install.sh"
