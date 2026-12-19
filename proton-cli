@@ -59,7 +59,13 @@ runtime_generation(){
 }
 steam_launcher(){
  want=$1
+ # Current Steam Runtime 4 layout used by recent Steam clients.
  for root in $(steam_roots); do
+  if [ "$want" = steamrt4 ]; then
+   for p in "$root"/steamrt64/pv-runtime/steam-runtime-steamrt/pressure-vessel/bin/steam-runtime-launcher-interface "$root"/steamapps/common/SteamLinuxRuntime*/pressure-vessel/bin/steam-runtime-launcher-interface; do
+    [ -x "$p" ] && { echo "$p"; return 0; }
+   done
+  fi
   case "$want" in
    steamrt4) patterns="$root"/steamapps/common/SteamLinuxRuntime* "$root"/steamapps/common/SteamLinuxRuntime*/*;;
    sniper) patterns="$root"/steamapps/common/SteamLinuxRuntime_sniper;;
@@ -92,15 +98,18 @@ PY
 ) || die "No matching GE-Proton release"
  tag=$(printf '%s\n' "$release" | sed -n '1p'); file=$(printf '%s\n' "$release" | sed -n '2p'); url=$(printf '%s\n' "$release" | sed -n '3p'); digest=$(printf '%s\n' "$release" | sed -n '4p'); name=${file%.tar.gz}
  valid "$name" || die "Unsafe runtime name"; archive="$CA/$file"; stage="$RT/.stage-$name-$$"
- if [ ! -s "$archive" ]; then
-  if command -v aria2c >/dev/null 2>&1; then aria2c -c -x 8 -s 8 -k 1M --file-allocation=none -d "$CA" -o "$file" "$url" || die "aria2c download failed"
-  else curl -fL --retry 3 --retry-delay 2 -C - -o "$archive" "$url" || die "Download failed"; fi
+ if command -v aria2c >/dev/null 2>&1; then
+  aria2c -c -x 8 -s 8 -k 1M --file-allocation=none -d "$CA" -o "$file" "$url" || die "aria2c download failed"
+ else
+  curl -fL --retry 3 --retry-delay 2 -C - -o "$archive" "$url" || die "Download failed"
  fi
  tar -tzf "$archive" >/dev/null 2>&1 || { rm -f "$archive"; die "Invalid archive"; }
  if [ -n "$digest" ] && command -v sha256sum >/dev/null 2>&1; then expected=${digest#sha256:}; actual=$(sha256sum "$archive" | awk '{print $1}'); [ "$actual" = "$expected" ] || { rm -f "$archive"; die "SHA-256 mismatch"; }; fi
  if tar -tzf "$archive" | awk '/^\// || /(^|\/)\.\.(\/|$)/ {bad=1} END{exit bad?0:1}'; then die "Unsafe archive paths"; fi
  rm -rf "$stage"; mkdir -p "$stage"; tar -xzf "$archive" -C "$stage" --strip-components=1 || die "Extraction failed"
  [ -f "$stage/proton" ] || die "No Proton launcher in archive"; chmod +x "$stage/proton"
+ old=$(cat "$DEF" 2>/dev/null || true)
+ if [ -n "$old" ] && [ "$old" != "$name" ] && [ -d "$RT/$old" ]; then backup_runtime "$old"; fi
  if [ -d "$RT/$name" ]; then backup_runtime "$name"; fi
  mv "$stage" "$RT/$name"; echo "$name" > "$DEF"; info "[OK] Installed $tag ($name, $arch)"
 }
