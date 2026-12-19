@@ -1,33 +1,36 @@
 # ProtonCLI Experiments
 
-A terminal-first, rootless manager for GE-Proton and Windows applications on Linux.
+A terminal-first, rootless manager for GE-Proton and Windows applications on Linux. ProtonCLI manages its own Proton runtime, Steam Linux Runtime files, prefixes, backups, and logs without launching the Steam desktop client.
 
 > **Note**
 > This is an independent project and is not affiliated with Valve.
 
 ## Features
 
-- Install and update the latest GE-Proton release.
-- Keep compressed backups when replacing a runtime.
+- One-command initialization with `proton-cli init`.
+- Install and update GE-Proton in ProtonCLI's private data directory.
+- Install Steam Linux Runtime 4 independently through SteamCMD, without opening the Steam client.
+- Keep the managed Steam Runtime separate from any Steam library installation.
+- Keep compressed backups when replacing runtimes.
 - List, select, restore, and manage multiple Proton runtimes.
-- Discover Steam Linux Runtime installations and request installation of Runtime 4, Sniper, or Soldier through Steam.
-- Detect the Pressure-Vessel launcher interface when available.
 - Manage games, per-game runtime selection, and isolated Wine prefixes.
 - Back up, restore, reset, and delete prefixes.
-- Download with aria2c when available, or curl with retry/resume support.
+- Download GE-Proton with aria2c when available, or curl with retry/resume support.
 - Validate downloaded archives and verify SHA-256 when GitHub publishes an asset digest.
-- Run host, Vulkan, dependency, and Steam Runtime diagnostics.
+- Run host, Vulkan, dependency, and managed runtime diagnostics.
 - Keep timestamped launch logs.
 - Use POSIX `/bin/sh`.
-- Install without root. No UMU or Bottles dependency.
+- Install without root. No Steam GUI, UMU, or Bottles dependency.
 
 ## Requirements
 
 - Linux
 - `sh` and standard archive utilities
-- `curl` (or `aria2c` for downloads)
-- Steam is required for Steam Runtime installation requests.
-- Optional diagnostic tools such as `lspci` and `vulkaninfo` improve the information reported by `proton-cli doctor`.
+- `curl`, `python3`, and `tar` for GE-Proton installation
+- `steamcmd` for standalone Steam Linux Runtime 4 installation
+- Optional: `aria2c`, `lspci`, and `vulkaninfo`
+
+SteamCMD is a command-line downloader. ProtonCLI invokes it in anonymous mode with a private install directory. It does not invoke the Steam desktop client or use `steam://` links.
 
 ## Installation
 
@@ -41,13 +44,19 @@ sh install.sh
 
 If `~/.local/bin` is not already in your `PATH`, add it using the instructions printed by the installer, then open a new terminal or reload your shell configuration.
 
-## Quick start
+## First-time setup
 
-Install GE-Proton:
+Install the `steamcmd` package using your distribution's package manager, then run:
 
 ```sh
-proton-cli install
+proton-cli init
 ```
+
+This creates ProtonCLI's directories, installs the latest compatible GE-Proton release, downloads Steam Linux Runtime 4 with SteamCMD into ProtonCLI's private runtime directory, and sets GE-Proton as the default runtime.
+
+The command does not start Steam. It fails with a clear message if SteamCMD is not installed.
+
+## Quick start
 
 Register a Windows game executable and launch it:
 
@@ -64,42 +73,23 @@ proton-cli update --runtime
 
 When an update replaces the current runtime, ProtonCLI creates a compressed backup of the previous one.
 
-## Steam Linux Runtime
-
-List the Steam Runtime components ProtonCLI can detect:
-
-```sh
-proton-cli runtime steam list
-```
-
-Request installation of Steam Runtime 4:
-
-```sh
-proton-cli runtime steam install 4
-```
-
-The version mapping used by ProtonCLI is:
-
-| GE-Proton version | Target Steam Runtime |
-| --- | --- |
-| 11 and newer | Runtime 4 |
-| 8 to 10 | Sniper |
-| 5.13 to 7 | Soldier |
-
-Installation requests are passed to the installed Steam client. ProtonCLI does not silently download or replace Valve's runtime components.
-
-When launching, ProtonCLI uses the detected Pressure-Vessel launcher interface when available. If it is unavailable, ProtonCLI reports that it is falling back to direct Proton launch. **Direct launch does not provide the same container isolation as Pressure-Vessel.**
-
 ## Runtime management
-
-List installed runtimes:
 
 ```sh
 proton-cli runtime list
+proton-cli runtime default
+proton-cli runtime steam list
+proton-cli runtime steam install 4
 proton-cli runtime versions
 ```
 
-Restore a runtime from an archive:
+Steam Runtime 4 is downloaded as app 4183110 using SteamCMD's anonymous mode and installed under ProtonCLI's own data directory. No Steam library is modified.
+
+Proton 11 and newer use Steam Runtime 4. Older GE-Proton generations may require Sniper, Soldier, or Scout; this standalone installer currently provisions Runtime 4 only. Do not assume older runtime generations are available in the managed directory.
+
+When launching a compatible Proton version, ProtonCLI uses the managed Pressure-Vessel launcher if present. If it is unavailable, ProtonCLI reports that it is falling back to direct Proton launch. **Direct launch does not provide the same container isolation as Pressure-Vessel.**
+
+Restore a Proton runtime from an archive:
 
 ```sh
 proton-cli runtime restore /path/to/archive.tar.gz
@@ -123,13 +113,11 @@ Prefix reset and deletion are destructive operations. ProtonCLI requires explici
 
 ## Diagnostics
 
-Run the system diagnostics:
-
 ```sh
 proton-cli doctor
 ```
 
-The report can include dependencies, graphics hardware, Vulkan availability, Steam Runtime detection, and available disk space. Launch logs are stored in the ProtonCLI data directory.
+The report includes dependencies, graphics hardware, Vulkan availability, managed Steam Runtime status, and available disk space. Launch logs are stored in the ProtonCLI data directory.
 
 ## Data locations
 
@@ -137,7 +125,7 @@ ProtonCLI follows the XDG base directory settings:
 
 | Data | Default location |
 | --- | --- |
-| Runtimes, games, prefixes, logs, cache, and backups | `~/.local/share/proton-cli/` |
+| GE-Proton, Steam Runtime 4, games, prefixes, logs, cache, and backups | `~/.local/share/proton-cli/` |
 | Configuration | `~/.config/proton-cli/` |
 | Default runtime selection | `~/.config/proton-cli/default-runtime` |
 
@@ -155,9 +143,10 @@ sh tests/test-cli.sh
 
 ## Limitations
 
-- Steam Runtime containers need a compatible local Steam Runtime installation and kernel/user-namespace support.
-- Steam Runtime installation requests require the Steam client.
-- The direct Proton fallback is not equivalent to Pressure-Vessel container isolation.
+- Steam Runtime 4 standalone installation requires SteamCMD and a working anonymous Steam content connection.
+- This release provisions Steam Runtime 4 only.
+- Pressure-Vessel container startup also depends on kernel/user-namespace support and host configuration.
+- Direct Proton fallback is not equivalent to Pressure-Vessel container isolation.
 - SHA-256 verification is available only when the GitHub release API publishes an asset digest.
 - Vulkan diagnostics cannot guarantee that a particular game will work.
 - Anti-cheat compatibility depends on the game.
