@@ -44,23 +44,40 @@ steam_runtime_list(){
 steam_runtime_install(){
  version=${1:-4}
  [ "$version" = 4 ] || die "Standalone installation currently supports Steam Runtime 4 only."
- command -v steamcmd >/dev/null 2>&1 || die "steamcmd is required. Install the steamcmd package first; ProtonCLI will not open the Steam client."
+ command -v curl >/dev/null 2>&1 || die "curl is required to download Steam Runtime 4."
+ command -v tar >/dev/null 2>&1 || die "tar is required."
+ command -v xz >/dev/null 2>&1 || die "xz is required to extract Steam Runtime 4."
+ command -v sha256sum >/dev/null 2>&1 || die "sha256sum is required to verify Steam Runtime 4."
  init_dirs
- stage="$CA/steamrt4-stage"
- rm -rf "$stage"; mkdir -p "$stage"
- info "[INFO] Downloading Steam Linux Runtime 4 with SteamCMD (no Steam client)..."
- steamcmd +force_install_dir "$stage" +login anonymous +app_update 4183110 validate +quit || { rm -rf "$stage"; die "SteamCMD could not install Steam Linux Runtime 4."; }
- source="$stage/steamapps/common/SteamLinuxRuntime_4"
- [ -d "$source" ] || { rm -rf "$stage"; die "SteamCMD finished but SteamLinuxRuntime_4 was not found in $stage."; }
+ base="https://repo.steampowered.com/steamrt4/images/latest-public-stable"
+ arch=$(uname -m)
+ case "$arch" in
+  x86_64) file="SteamLinuxRuntime_4.tar.xz";;
+  aarch64) file="SteamLinuxRuntime_4-arm64.tar.xz";;
+  *) die "Unsupported architecture for Steam Runtime 4: $arch";;
+ esac
+ archive="$CA/$file"; sums="$CA/steamrt4-SHA256SUMS"
+ info "[INFO] Downloading official Steam Runtime 4 archive from Valve..."
+ curl -fL --retry 3 --retry-delay 2 -o "$archive" "$base/$file" || die "Steam Runtime 4 download failed."
+ curl -fL --retry 3 --retry-delay 2 -o "$sums" "$base/SHA256SUMS" || die "Could not download Steam Runtime 4 checksums."
+ expected=$(awk -v f="$file" '$2==f {print $1; exit}' "$sums")
+ [ -n "$expected" ] || die "No SHA-256 entry found for $file."
+ actual=$(sha256sum "$archive" | awk '{print $1}')
+ [ "$actual" = "$expected" ] || { rm -f "$archive"; die "Steam Runtime 4 SHA-256 mismatch."; }
+ tar -tJf "$archive" >/dev/null 2>&1 || die "Invalid Steam Runtime 4 archive."
+ if tar -tJf "$archive" | awk '/^\// || /(^|\/)\.\.(\/|$)/ {bad=1} END{exit bad?0:1}'; then die "Unsafe paths in Steam Runtime 4 archive."; fi
+ stage="$CA/steamrt4-stage"; rm -rf "$stage"; mkdir -p "$stage"
+ tar -xJf "$archive" -C "$stage" || { rm -rf "$stage"; die "Could not extract Steam Runtime 4."; }
+ source="$stage"
+ [ -d "$stage/SteamLinuxRuntime_4" ] && source="$stage/SteamLinuxRuntime_4"
+ [ -d "$source/pressure-vessel" ] || { rm -rf "$stage"; die "Archive does not contain a valid pressure-vessel runtime."; }
  target="$RT/SteamLinuxRuntime_4"
  if [ -d "$target" ]; then
   stamp=$(date -u '+%Y%m%dT%H%M%SZ')
   tar -czf "$BK/SteamLinuxRuntime_4-$stamp.tar.gz" -C "$RT" SteamLinuxRuntime_4 || die "Could not back up existing Steam Runtime 4"
   rm -rf "$target"
  fi
- mv "$source" "$target"
- rm -rf "$stage"
- [ -d "$target/pressure-vessel" ] || die "Runtime installed but pressure-vessel directory is missing."
+ if [ "$source" = "$stage" ]; then mv "$stage" "$target"; else mv "$source" "$target"; rm -rf "$stage"; fi
  info "[OK] Installed standalone Steam Linux Runtime 4: $target"
 }
 runtime_generation(){
@@ -146,7 +163,8 @@ doctor(){
  init_dirs; printf 'ProtonCLI %s\nHost: %s %s\nData: %s\n' "$VERSION" "$(uname -sr)" "$(uname -m)" "$BASE"
  for c in curl tar gzip python3 file git; do command -v "$c" >/dev/null 2>&1 && echo "[OK] $c" || echo "[MISSING] $c"; done
  command -v aria2c >/dev/null 2>&1 && echo "[OK] aria2c" || echo "[INFO] aria2c absent; curl fallback"
- command -v steamcmd >/dev/null 2>&1 && echo "[OK] steamcmd" || echo "[MISSING] steamcmd (required by init)"
+ command -v xz >/dev/null 2>&1 && echo "[OK] xz" || echo "[MISSING] xz"
+ command -v sha256sum >/dev/null 2>&1 && echo "[OK] sha256sum" || echo "[MISSING] sha256sum (required by runtime install)"
  command -v sha256sum >/dev/null 2>&1 && echo "[OK] sha256sum" || echo "[INFO] sha256sum unavailable"
  if command -v lspci >/dev/null 2>&1; then lspci | grep -Ei 'vga|3d|display' || true; else echo "[INFO] pciutils absent"; fi
  if command -v vulkaninfo >/dev/null 2>&1; then vulkaninfo --summary >/dev/null 2>&1 && echo "[OK] Vulkan query" || echo "[FAIL] Vulkan query"; else echo "[INFO] Install vulkan-tools for Vulkan checks"; fi
@@ -155,7 +173,9 @@ doctor(){
 }
 showlogs(){ id=${1:-}; if [ -n "$id" ]; then valid "$id" || die "Invalid ID"; set -- "$LG/$id"-*.log; else set -- "$LG"/*.log; fi; found=0; for f do [ -f "$f" ] || continue; echo "$f"; found=1; done; [ "$found" = 1 ] || echo "No logs"; }
 init_command(){
- command -v steamcmd >/dev/null 2>&1 || die "steamcmd is required. Install the steamcmd package first; ProtonCLI will not open the Steam client."
+ command -v curl >/dev/null 2>&1 || die "curl is required."
+ command -v xz >/dev/null 2>&1 || die "xz is required."
+ command -v sha256sum >/dev/null 2>&1 || die "sha256sum is required."
  init_dirs
  install_ge
  steam_runtime_install 4
