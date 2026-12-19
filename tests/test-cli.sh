@@ -21,7 +21,7 @@ while [ "$#" -gt 0 ]; do
 done
 case "$url" in
   */SHA256SUMS)
-    sha256sum "$(dirname "$out")/SteamLinuxRuntime_4.tar.xz" | awk '{print $1 "  SteamLinuxRuntime_4.tar.xz"}' > "$out"
+    sha256sum "$(dirname "$out")/SteamLinuxRuntime_4.tar.xz" | awk '{print $1 " *SteamLinuxRuntime_4.tar.xz"}' > "$out"
     ;;
   *)
     mkdir -p "$TEST_TMP/fake-source/SteamLinuxRuntime_4/pressure-vessel/bin"
