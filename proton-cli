@@ -16,7 +16,7 @@ checkgame(){ valid "$1" || die "Invalid game ID"; [ -f "$(conf "$1")" ] || die "
 rtpath(){ valid "$1" || die "Invalid runtime name"; [ -x "$RT/$1/proton" ] || die "Runtime missing or proton not executable: $1"; echo "$RT/$1"; }
 defrt(){ if [ -f "$DEF" ]; then n=$(sed -n '1p' "$DEF"); if valid "$n" && [ -x "$RT/$n/proton" ]; then echo "$n"; return; fi; fi; for d in "$RT"/*; do [ -x "$d/proton" ] && { basename "$d"; return; }; done; return 1; }
 runtime_default(){ init; if [ -z "${1:-}" ]; then defrt || echo "No default runtime"; return; fi; rtpath "$1" >/dev/null; echo "$1" > "$DEF"; info "[OK] Default runtime: $1"; }
-backup_runtime(){ n=$1; [ -d "$RT/$n" ] || return 0; stamp=$(date -u '+%Y%m%dT%H%M%SZ'); out="$BK/$n-$stamp.tar.gz"; tar -czf "$out" -C "$RT" "$n" || die "Could not back up runtime $n"; rm -rf "$RT/$n"; info "[OK] Previous runtime archived: $out"; }
+backup_runtime(){ n=$1; [ -d "$RT/$n" ] || return 0; stamp=$(date -u '+%Y%m%dT%H%M%SZ'); out="$BK/$n-$stamp.tar.gz"; tar -czf "$out" -C "$RT" "$n" || die "Could not back up runtime $n"; rm -rf "${RT:?}/${n:?}"; info "[OK] Previous runtime archived: $out"; }
 runtime_remove(){ [ -n "${1:-}" ] || die "Usage: runtime remove NAME"; rtpath "$1" >/dev/null; [ "$(cat "$DEF" 2>/dev/null || true)" != "$1" ] || rm -f "$DEF"; rm -rf "$RT/${1:?}"; info "[OK] Removed runtime $1"; }
 getrt(){ n=$(val runtime "$(conf "$1")" || true); [ -n "$n" ] || n=$(defrt || true); [ -n "$n" ] || die "No Proton runtime. Run proton-cli install"; rtpath "$n"; }
 help(){ cat <<'EOF'
@@ -68,16 +68,20 @@ steam_launcher(){
    done
   fi
   case "$want" in
-   steamrt4) patterns="$root"/steamapps/common/SteamLinuxRuntime* "$root"/steamapps/common/SteamLinuxRuntime*/*;;
-   sniper) patterns="$root"/steamapps/common/SteamLinuxRuntime_sniper;;
-   soldier) patterns="$root"/steamapps/common/SteamLinuxRuntime_soldier;;
-   scout) patterns="$root"/steamapps/common/SteamLinuxRuntime_scout;;
-   *) patterns="";;
+   steamrt4)
+    for d in "$root"/steamapps/common/SteamLinuxRuntime* "$root"/steamapps/common/SteamLinuxRuntime*/*; do
+     [ -x "$d/pressure-vessel/bin/steam-runtime-launcher-interface" ] && { echo "$d/pressure-vessel/bin/steam-runtime-launcher-interface"; return 0; }
+    done;;
+   sniper)
+    d="$root/steamapps/common/SteamLinuxRuntime_sniper"
+    [ -x "$d/pressure-vessel/bin/steam-runtime-launcher-interface" ] && { echo "$d/pressure-vessel/bin/steam-runtime-launcher-interface"; return 0; };;
+   soldier)
+    d="$root/steamapps/common/SteamLinuxRuntime_soldier"
+    [ -x "$d/pressure-vessel/bin/steam-runtime-launcher-interface" ] && { echo "$d/pressure-vessel/bin/steam-runtime-launcher-interface"; return 0; };;
+   scout)
+    d="$root/steamapps/common/SteamLinuxRuntime_scout"
+    [ -x "$d/pressure-vessel/bin/steam-runtime-launcher-interface" ] && { echo "$d/pressure-vessel/bin/steam-runtime-launcher-interface"; return 0; };;
   esac
-  # shellcheck disable=SC2086
-  for d in $patterns; do
-   [ -x "$d/pressure-vessel/bin/steam-runtime-launcher-interface" ] && { echo "$d/pressure-vessel/bin/steam-runtime-launcher-interface"; return 0; }
-  done
  done
  return 1
 }
@@ -116,7 +120,7 @@ PY
  mv "$stage" "$RT/$name"; echo "$name" > "$DEF"; info "[OK] Installed $tag ($name, $arch)"
 }
 gameadd(){
- init; id=${1:-}; exe=${2:-}; [ -n "$id" ] && [ -n "$exe" ] || die "game add ID EXECUTABLE [--runtime NAME]"
+ init; id=${1:-}; exe=${2:-}; if [ -z "$id" ] || [ -z "$exe" ]; then die "game add ID EXECUTABLE [--runtime NAME]"; fi
  valid "$id" || die "Invalid game ID"; [ -f "$exe" ] || die "Executable not found: $exe"
  exe=$(cd "$(dirname "$exe")" && pwd)/$(basename "$exe"); shift 2; r=""
  if [ "${1:-}" = --runtime ]; then r=${2:-}; rtpath "$r" >/dev/null; elif [ -n "${1:-}" ]; then die "Unknown option: $1"; fi
