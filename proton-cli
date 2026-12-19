@@ -7,7 +7,7 @@ BASE="$DATA_HOME/proton-cli"; CFG="$CONF_HOME/proton-cli"
 RT="$BASE/runtimes"; GM="$BASE/games"; PX="$BASE/prefixes"; LG="$BASE/logs"; CA="$BASE/cache"; BK="$BASE/backups"; DEF="$CFG/default-runtime"
 die(){ echo "proton-cli: $*" >&2; exit 1; }
 info(){ printf '%s\n' "$*"; }
-init(){ mkdir -p "$RT" "$GM" "$PX" "$LG" "$CA" "$BK" "$CFG"; }
+init_dirs(){ mkdir -p "$RT" "$GM" "$PX" "$LG" "$CA" "$BK" "$CFG"; }
 valid(){ case "${1:-}" in ""|*[!A-Za-z0-9._-]*|.*|*..*) return 1;; *) return 0;; esac; }
 conf(){ echo "$GM/$1/game.conf"; }
 prefix(){ echo "$PX/$1"; }
@@ -15,12 +15,13 @@ val(){ [ -f "$2" ] && sed -n "s/^$1=//p" "$2" | sed -n '1p'; }
 checkgame(){ valid "$1" || die "Invalid game ID"; [ -f "$(conf "$1")" ] || die "Unknown game: $1"; }
 rtpath(){ valid "$1" || die "Invalid runtime name"; [ -x "$RT/$1/proton" ] || die "Runtime missing or proton not executable: $1"; echo "$RT/$1"; }
 defrt(){ if [ -f "$DEF" ]; then n=$(sed -n '1p' "$DEF"); if valid "$n" && [ -x "$RT/$n/proton" ]; then echo "$n"; return; fi; fi; for d in "$RT"/*; do [ -x "$d/proton" ] && { basename "$d"; return; }; done; return 1; }
-runtime_default(){ init; if [ -z "${1:-}" ]; then defrt || echo "No default runtime"; return; fi; rtpath "$1" >/dev/null; echo "$1" > "$DEF"; info "[OK] Default runtime: $1"; }
+runtime_default(){ init_dirs; if [ -z "${1:-}" ]; then defrt || echo "No default runtime"; return; fi; rtpath "$1" >/dev/null; echo "$1" > "$DEF"; info "[OK] Default runtime: $1"; }
 backup_runtime(){ n=$1; [ -d "$RT/$n" ] || return 0; stamp=$(date -u '+%Y%m%dT%H%M%SZ'); out="$BK/$n-$stamp.tar.gz"; tar -czf "$out" -C "$RT" "$n" || die "Could not back up runtime $n"; rm -rf "${RT:?}/${n:?}"; info "[OK] Previous runtime archived: $out"; }
 runtime_remove(){ [ -n "${1:-}" ] || die "Usage: runtime remove NAME"; rtpath "$1" >/dev/null; [ "$(cat "$DEF" 2>/dev/null || true)" != "$1" ] || rm -f "$DEF"; rm -rf "$RT/${1:?}"; info "[OK] Removed runtime $1"; }
-getrt(){ n=$(val runtime "$(conf "$1")" || true); [ -n "$n" ] || n=$(defrt || true); [ -n "$n" ] || die "No Proton runtime. Run proton-cli install"; rtpath "$n"; }
+getrt(){ n=$(val runtime "$(conf "$1")" || true); [ -n "$n" ] || n=$(defrt || true); [ -n "$n" ] || die "No Proton runtime. Run proton-cli init"; rtpath "$n"; }
 help(){ cat <<'EOF'
 ProtonCLI 0.8.0
+init                            Install GE-Proton and standalone Steam Runtime 4
 install                         Install latest compatible GE-Proton
 update --runtime                Update GE-Proton and archive the previous default
 runtime list | default [NAME] | remove NAME
@@ -34,25 +35,33 @@ prefix backup ID [FILE.tar.gz] | restore ID FILE.tar.gz --yes
 doctor | logs [ID] | version | help
 EOF
 }
-runtimes(){ init; echo "Installed Proton runtimes:"; found=0; for d in "$RT"/*; do [ -x "$d/proton" ] || continue; n=$(basename "$d"); mark=" "; [ "$(cat "$DEF" 2>/dev/null || true)" = "$n" ] && mark="*"; printf ' %s %s\n' "$mark" "$n"; found=1; done; [ "$found" = 1 ] || echo " (none)"; }
-steam_roots(){
- for p in "$HOME/.steam/steam" "$HOME/.local/share/Steam" "$HOME/.steam/root" "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam"; do [ -d "$p/steamapps/common" ] && echo "$p"; done
-}
+runtimes(){ init_dirs; echo "Installed Proton runtimes:"; found=0; for d in "$RT"/*; do [ -x "$d/proton" ] || continue; n=$(basename "$d"); mark=" "; [ "$(cat "$DEF" 2>/dev/null || true)" = "$n" ] && mark="*"; printf ' %s %s\n' "$mark" "$n"; found=1; done; [ "$found" = 1 ] || echo " (none)"; }
 steam_runtime_list(){
- found=0
- # shellcheck disable=SC2046
- for root in $(steam_roots); do
-  for d in "$root"/steamapps/common/SteamLinuxRuntime* "$root"/steamapps/common/SteamLinuxRuntime*/*; do
-   [ -d "$d" ] || continue; case "$d" in *sniper*|*soldier*|*scout*|*SteamLinuxRuntime*) echo "$d"; found=1;; esac
-  done
- done
- [ "$found" = 1 ] || echo "No Steam Linux Runtime installation detected."
+ init_dirs
+ d="$RT/SteamLinuxRuntime_4"
+ if [ -d "$d" ]; then echo "$d"; else echo "No managed Steam Linux Runtime installed."; fi
 }
 steam_runtime_install(){
- case "${1:-}" in 4) id=4183110;; 3) id=1628350;; 2) id=1391110;; *) die "Use: runtime steam install 4|3|2";; esac
- command -v steam >/dev/null 2>&1 || die "Steam command not found. Install the runtime from Steam instead: steam://install/$id"
- steam "steam://install/$id" >/dev/null 2>&1 || die "Could not open Steam runtime installer"
- info "[OK] Requested Steam Linux Runtime $1 through Steam."
+ version=${1:-4}
+ [ "$version" = 4 ] || die "Standalone installation currently supports Steam Runtime 4 only."
+ command -v steamcmd >/dev/null 2>&1 || die "steamcmd is required. Install the steamcmd package first; ProtonCLI will not open the Steam client."
+ init_dirs
+ stage="$CA/steamrt4-stage"
+ rm -rf "$stage"; mkdir -p "$stage"
+ info "[INFO] Downloading Steam Linux Runtime 4 with SteamCMD (no Steam client)..."
+ steamcmd +force_install_dir "$stage" +login anonymous +app_update 4183110 validate +quit || { rm -rf "$stage"; die "SteamCMD could not install Steam Linux Runtime 4."; }
+ source="$stage/steamapps/common/SteamLinuxRuntime_4"
+ [ -d "$source" ] || { rm -rf "$stage"; die "SteamCMD finished but SteamLinuxRuntime_4 was not found in $stage."; }
+ target="$RT/SteamLinuxRuntime_4"
+ if [ -d "$target" ]; then
+  stamp=$(date -u '+%Y%m%dT%H%M%SZ')
+  tar -czf "$BK/SteamLinuxRuntime_4-$stamp.tar.gz" -C "$RT" SteamLinuxRuntime_4 || die "Could not back up existing Steam Runtime 4"
+  rm -rf "$target"
+ fi
+ mv "$source" "$target"
+ rm -rf "$stage"
+ [ -d "$target/pressure-vessel" ] || die "Runtime installed but pressure-vessel directory is missing."
+ info "[OK] Installed standalone Steam Linux Runtime 4: $target"
 }
 runtime_generation(){
  n=$(basename "$1"); major=$(printf '%s' "$n" | sed -n 's/^GE-Proton\([0-9][0-9]*\).*/\1/p')
@@ -60,35 +69,18 @@ runtime_generation(){
 }
 steam_launcher(){
  want=$1
- # Current Steam Runtime 4 layout used by recent Steam clients.
- for root in $(steam_roots); do
-  if [ "$want" = steamrt4 ]; then
-   for p in "$root"/steamrt64/pv-runtime/steam-runtime-steamrt/pressure-vessel/bin/steam-runtime-launcher-interface "$root"/steamapps/common/SteamLinuxRuntime*/pressure-vessel/bin/steam-runtime-launcher-interface; do
-    [ -x "$p" ] && { echo "$p"; return 0; }
-   done
-  fi
-  case "$want" in
-   steamrt4)
-    for d in "$root"/steamapps/common/SteamLinuxRuntime* "$root"/steamapps/common/SteamLinuxRuntime*/*; do
-     [ -x "$d/pressure-vessel/bin/steam-runtime-launcher-interface" ] && { echo "$d/pressure-vessel/bin/steam-runtime-launcher-interface"; return 0; }
-    done;;
-   sniper)
-    d="$root/steamapps/common/SteamLinuxRuntime_sniper"
-    [ -x "$d/pressure-vessel/bin/steam-runtime-launcher-interface" ] && { echo "$d/pressure-vessel/bin/steam-runtime-launcher-interface"; return 0; };;
-   soldier)
-    d="$root/steamapps/common/SteamLinuxRuntime_soldier"
-    [ -x "$d/pressure-vessel/bin/steam-runtime-launcher-interface" ] && { echo "$d/pressure-vessel/bin/steam-runtime-launcher-interface"; return 0; };;
-   scout)
-    d="$root/steamapps/common/SteamLinuxRuntime_scout"
-    [ -x "$d/pressure-vessel/bin/steam-runtime-launcher-interface" ] && { echo "$d/pressure-vessel/bin/steam-runtime-launcher-interface"; return 0; };;
-  esac
- done
+ case "$want" in
+  steamrt4)
+   d="$RT/SteamLinuxRuntime_4"
+   p="$d/pressure-vessel/bin/steam-runtime-launcher-interface"
+   [ -x "$p" ] && { echo "$p"; return 0; };;
+ esac
  return 1
 }
 install_ge(){
  command -v curl >/dev/null 2>&1 || die "curl required"; command -v python3 >/dev/null 2>&1 || die "python3 required"; command -v tar >/dev/null 2>&1 || die "tar required"
  arch=$(uname -m); case "$arch" in x86_64|aarch64) ;; *) die "Unsupported architecture: $arch";; esac
- init; meta="$CA/ge-release.json"
+ init_dirs; meta="$CA/ge-release.json"
  curl -fsSL --retry 3 https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest -o "$meta" || die "GitHub API request failed"
  release=$(python3 - "$meta" "$arch" <<'PY'
 import json,sys
@@ -120,13 +112,13 @@ PY
  mv "$stage" "$RT/$name"; echo "$name" > "$DEF"; info "[OK] Installed $tag ($name, $arch)"
 }
 gameadd(){
- init; id=${1:-}; exe=${2:-}; if [ -z "$id" ] || [ -z "$exe" ]; then die "game add ID EXECUTABLE [--runtime NAME]"; fi
+ init_dirs; id=${1:-}; exe=${2:-}; if [ -z "$id" ] || [ -z "$exe" ]; then die "game add ID EXECUTABLE [--runtime NAME]"; fi
  valid "$id" || die "Invalid game ID"; [ -f "$exe" ] || die "Executable not found: $exe"
  exe=$(cd "$(dirname "$exe")" && pwd)/$(basename "$exe"); shift 2; r=""
  if [ "${1:-}" = --runtime ]; then r=${2:-}; rtpath "$r" >/dev/null; elif [ -n "${1:-}" ]; then die "Unknown option: $1"; fi
  [ ! -e "$GM/$id" ] || die "Game already registered: $id"; mkdir -p "$GM/$id"; printf 'id=%s\nexe=%s\nruntime=%s\n' "$id" "$exe" "$r" > "$(conf "$id")"; info "[OK] Registered $id"
 }
-gamelist(){ init; found=0; echo "Registered games:"; for d in "$GM"/*; do [ -f "$d/game.conf" ] || continue; printf '  %-18s %s\n' "$(basename "$d")" "$(val exe "$d/game.conf")"; found=1; done; [ "$found" = 1 ] || echo " (none)"; }
+gamelist(){ init_dirs; found=0; echo "Registered games:"; for d in "$GM"/*; do [ -f "$d/game.conf" ] || continue; printf '  %-18s %s\n' "$(basename "$d")" "$(val exe "$d/game.conf")"; found=1; done; [ "$found" = 1 ] || echo " (none)"; }
 gameinfo(){ checkgame "$1"; f=$(conf "$1"); printf 'ID: %s\nExecutable: %s\nRuntime: %s\nPrefix: %s\n' "$1" "$(val exe "$f")" "$(val runtime "$f")" "$(prefix "$1")"; }
 launch(){
  id=$1; shift; checkgame "$id"; f=$(conf "$id"); exe=$(val exe "$f"); [ -f "$exe" ] || die "Executable missing: $exe"; rt=$(getrt "$id"); p=$(prefix "$id"); mkdir -p "$p/pfx" "$LG"
@@ -143,29 +135,38 @@ launch(){
  cat "$log"; [ "$status" = 0 ] || die "Proton exited $status; log: $log"
 }
 runexe(){ exe=${1:-}; [ -f "$exe" ] || die "Executable not found"; exe=$(cd "$(dirname "$exe")" && pwd)/$(basename "$exe"); id=$(basename "$exe" | sed 's/\.[^.]*$//' | tr -c 'A-Za-z0-9._-' '-'); [ -n "$id" ] || id=program; [ -f "$(conf "$id")" ] || gameadd "$id" "$exe"; shift; launch "$id" "$@"; }
-plist(){ init; found=0; echo "Prefixes:"; for d in "$PX"/*; do [ -d "$d" ] || continue; basename "$d"; found=1; done; [ "$found" = 1 ] || echo " (none)"; }
+plist(){ init_dirs; found=0; echo "Prefixes:"; for d in "$PX"/*; do [ -d "$d" ] || continue; basename "$d"; found=1; done; [ "$found" = 1 ] || echo " (none)"; }
 preset(){ [ "${2:-}" = --yes ] || die "Pass --yes to confirm"; valid "$1" || die "Invalid ID"; d=$(prefix "$1"); [ -d "$d" ] || die "Prefix not found"; rm -rf "$d"; mkdir -p "$d"; info "[OK] Reset $1"; }
 pdelete(){ [ "${2:-}" = --yes ] || die "Pass --yes to confirm"; valid "$1" || die "Invalid ID"; d=$(prefix "$1"); [ -d "$d" ] || die "Prefix not found"; rm -rf "$d"; info "[OK] Deleted $1"; }
 pbackup(){ id=$1; valid "$id" || die "Invalid ID"; d=$(prefix "$id"); [ -d "$d" ] || die "Prefix not found"; out=${2:-"$CA/$id-prefix-$(date -u '+%Y%m%dT%H%M%SZ').tar.gz"}; case "$out" in *.tar.gz);; *) die "Use .tar.gz";; esac; mkdir -p "$(dirname "$out")"; tar -czf "$out" -C "$PX" "$id"; info "[OK] Backup: $out"; }
 prestore(){ id=$1; a=$2; [ "${3:-}" = --yes ] || die "Pass --yes to confirm"; valid "$id" || die "Invalid ID"; [ -s "$a" ] || die "Archive missing"; tar -tzf "$a" >/dev/null 2>&1 || die "Invalid archive"; tar -tzf "$a" | awk -v id="$id" '{p=$0; sub(/^\.\/+/, "", p); sub(/\/$/, "", p); if(p== "") next; if(p ~ /^\// || p ~ /(^|\/)\.\.(\/|$)/) bad=1; split(p,a,"/"); if(a[1]!=id) bad=1} END{exit bad?1:0}' || die "Archive contains unexpected paths"; rm -rf "$(prefix "$id")"; mkdir -p "$PX"; tar -xzf "$a" -C "$PX"; info "[OK] Restored $id"; }
-runtime_versions(){ init; echo "Archived Proton runtimes:"; set -- "$BK"/*.tar.gz; [ -f "$1" ] || { echo " (none)"; return; }; for f do [ -f "$f" ] && echo "$f"; done; }
+runtime_versions(){ init_dirs; echo "Archived Proton runtimes:"; set -- "$BK"/*.tar.gz; [ -f "$1" ] || { echo " (none)"; return; }; for f do [ -f "$f" ] && echo "$f"; done; }
 runtime_restore(){ a=${1:-}; [ -s "$a" ] || die "Usage: runtime restore ARCHIVE.tar.gz"; tar -tzf "$a" >/dev/null 2>&1 || die "Invalid archive"; top=$(tar -tzf "$a" | sed -n '1{s,/.*,,;p;}'); valid "$top" || die "Unsafe archive"; [ ! -e "$RT/$top" ] || die "Runtime already exists: $top"; tar -tzf "$a" | awk -v n="$top" '{p=$0; sub(/^\.\/+/, "", p); if(p ~ /^\// || p ~ /(^|\/)\.\.(\/|$)/) bad=1; split(p,a,"/"); if(a[1]!=n) bad=1} END{exit bad?1:0}' || die "Unexpected archive paths"; tar -xzf "$a" -C "$RT"; [ -x "$RT/$top/proton" ] || die "Restored archive has no Proton launcher"; echo "$top" > "$DEF"; info "[OK] Restored $top"; }
 doctor(){
- init; printf 'ProtonCLI %s\nHost: %s %s\nData: %s\n' "$VERSION" "$(uname -sr)" "$(uname -m)" "$BASE"
+ init_dirs; printf 'ProtonCLI %s\nHost: %s %s\nData: %s\n' "$VERSION" "$(uname -sr)" "$(uname -m)" "$BASE"
  for c in curl tar gzip python3 file git; do command -v "$c" >/dev/null 2>&1 && echo "[OK] $c" || echo "[MISSING] $c"; done
  command -v aria2c >/dev/null 2>&1 && echo "[OK] aria2c" || echo "[INFO] aria2c absent; curl fallback"
+ command -v steamcmd >/dev/null 2>&1 && echo "[OK] steamcmd" || echo "[MISSING] steamcmd (required by init)
  command -v sha256sum >/dev/null 2>&1 && echo "[OK] sha256sum" || echo "[INFO] sha256sum unavailable"
  if command -v lspci >/dev/null 2>&1; then lspci | grep -Ei 'vga|3d|display' || true; else echo "[INFO] pciutils absent"; fi
  if command -v vulkaninfo >/dev/null 2>&1; then vulkaninfo --summary >/dev/null 2>&1 && echo "[OK] Vulkan query" || echo "[FAIL] Vulkan query"; else echo "[INFO] Install vulkan-tools for Vulkan checks"; fi
- echo "Detected Steam Runtime installations:"; steam_runtime_list
+ echo "Managed Steam Runtime:"; steam_runtime_list
  runtimes; df -h "$BASE" 2>/dev/null | sed -n '1,2p' || true
 }
 showlogs(){ id=${1:-}; if [ -n "$id" ]; then valid "$id" || die "Invalid ID"; set -- "$LG/$id"-*.log; else set -- "$LG"/*.log; fi; found=0; for f do [ -f "$f" ] || continue; echo "$f"; found=1; done; [ "$found" = 1 ] || echo "No logs"; }
+init_command(){
+ command -v steamcmd >/dev/null 2>&1 || die "steamcmd is required. Install the steamcmd package first; ProtonCLI will not open the Steam client."
+ init_dirs
+ install_ge
+ steam_runtime_install 4
+ info "[OK] ProtonCLI initialized."
+}
 cmd=${1:-help}
 case "$cmd" in
+ init) init_command;;
  install) install_ge;;
  update) [ "${2:-}" = --runtime ] || die "Usage: proton-cli update --runtime"; install_ge;;
- runtime) shift; sub=${1:-list}; [ "$#" -eq 0 ] || shift; case "$sub" in list) runtimes;; default) runtime_default "${1:-}";; remove) runtime_remove "${1:-}";; versions) runtime_versions;; restore) runtime_restore "${1:-}";; steam) case "${1:-list}" in list) steam_runtime_list;; install) shift; steam_runtime_install "${1:-}";; *) die "runtime steam [list|install 4|3|2]";; esac;; *) die "Unknown runtime command";; esac;;
+ runtime) shift; sub=${1:-list}; [ "$#" -eq 0 ] || shift; case "$sub" in list) runtimes;; default) runtime_default "${1:-}";; remove) runtime_remove "${1:-}";; versions) runtime_versions;; restore) runtime_restore "${1:-}";; steam) case "${1:-list}" in list) steam_runtime_list;; install) shift; steam_runtime_install "${1:-4}";; *) die "runtime steam [list|install 4]";; esac;; *) die "Unknown runtime command";; esac;;
  game) shift; sub=${1:-list}; [ "$#" -eq 0 ] || shift; case "$sub" in add) gameadd "$@";; list) gamelist;; info) gameinfo "${1:-}";; remove) id=${1:-}; checkgame "$id"; rm -rf "$GM/${id:?}"; info "[OK] Registration removed; prefix kept";; launch) id=${1:-}; [ -n "$id" ] || die "game launch ID"; shift; launch "$id" "$@";; *) die "Unknown game command";; esac;;
  run) shift; runexe "$@";;
  prefix) shift; sub=${1:-list}; [ "$#" -eq 0 ] || shift; case "$sub" in list) plist;; reset) preset "$@";; delete) pdelete "$@";; backup) pbackup "$@";; restore) prestore "$@";; *) die "Unknown prefix command";; esac;;
