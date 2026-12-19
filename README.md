@@ -46,15 +46,15 @@ If `~/.local/bin` is not already in your `PATH`, add it using the instructions p
 
 ## First-time setup
 
-Install the `steamcmd` package using your distribution's package manager, then run:
+Install the `curl`, `xz`, and `sha256sum` utilities using your distribution's package manager, then run:
 
 ```sh
 proton-cli init
 ```
 
-This creates ProtonCLI's directories, installs the latest compatible GE-Proton release, downloads Steam Linux Runtime 4 with SteamCMD into ProtonCLI's private runtime directory, and sets GE-Proton as the default runtime.
+This creates ProtonCLI's directories, installs the latest compatible GE-Proton release, downloads Steam Linux Runtime 4 directly from Valve into ProtonCLI's private runtime directory, and sets GE-Proton as the default runtime.
 
-The command does not start Steam. It fails with a clear message if SteamCMD is not installed.
+The command does not start Steam. It verifies the runtime archive against Valve's published SHA-256 checksum before extracting it.
 
 ## Quick start
 
@@ -83,7 +83,7 @@ proton-cli runtime steam install 4
 proton-cli runtime versions
 ```
 
-Steam Runtime 4 is downloaded as app 4183110 using SteamCMD's anonymous mode and installed under ProtonCLI's own data directory. No Steam library is modified.
+Steam Runtime 4 is downloaded from Valve's `latest-public-stable` archive endpoint, checked against `SHA256SUMS`, and installed under ProtonCLI's own data directory. No Steam library is modified.
 
 Proton 11 and newer use Steam Runtime 4. Older GE-Proton generations may require Sniper, Soldier, or Scout; this standalone installer currently provisions Runtime 4 only. Do not assume older runtime generations are available in the managed directory.
 
