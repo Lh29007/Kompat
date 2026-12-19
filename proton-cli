@@ -40,6 +40,7 @@ steam_roots(){
 }
 steam_runtime_list(){
  found=0
+ # shellcheck disable=SC2046
  for root in $(steam_roots); do
   for d in "$root"/steamapps/common/SteamLinuxRuntime* "$root"/steamapps/common/SteamLinuxRuntime*/*; do
    [ -d "$d" ] || continue; case "$d" in *sniper*|*soldier*|*scout*|*SteamLinuxRuntime*) echo "$d"; found=1;; esac
@@ -73,6 +74,7 @@ steam_launcher(){
    scout) patterns="$root"/steamapps/common/SteamLinuxRuntime_scout;;
    *) patterns="";;
   esac
+  # shellcheck disable=SC2086
   for d in $patterns; do
    [ -x "$d/pressure-vessel/bin/steam-runtime-launcher-interface" ] && { echo "$d/pressure-vessel/bin/steam-runtime-launcher-interface"; return 0; }
   done
