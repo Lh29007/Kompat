@@ -5,6 +5,7 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 export HOME="$TMP/home" XDG_DATA_HOME="$TMP/home/.local/share" XDG_CONFIG_HOME="$TMP/home/.config"
 mkdir -p "$HOME/Games" "$HOME/mock"
+CLI="$ROOT/proton-cli"
 # Standalone Steam Runtime installation must use steamcmd, never the Steam GUI.
 mkdir -p "$HOME/mockbin"
 cat > "$HOME/mockbin/steamcmd" <<'MOCKCMD'
@@ -29,7 +30,6 @@ printf 'PREFIX:%s\n' "$STEAM_COMPAT_DATA_PATH" >> "$MOCK_LOG"
 MOCK
 chmod +x "$HOME/mock/proton"; export MOCK_LOG="$TMP/mock.log"; : > "$MOCK_LOG"
 printf 'fake exe\n' > "$HOME/Games/game.exe"
-CLI="$ROOT/proton-cli"
 sh -n "$CLI"; sh -n "$ROOT/install.sh"
 "$CLI" version | grep -q 0.8.0
 "$CLI" help | grep -q "init"
