@@ -146,7 +146,7 @@ doctor(){
  init_dirs; printf 'ProtonCLI %s\nHost: %s %s\nData: %s\n' "$VERSION" "$(uname -sr)" "$(uname -m)" "$BASE"
  for c in curl tar gzip python3 file git; do command -v "$c" >/dev/null 2>&1 && echo "[OK] $c" || echo "[MISSING] $c"; done
  command -v aria2c >/dev/null 2>&1 && echo "[OK] aria2c" || echo "[INFO] aria2c absent; curl fallback"
- command -v steamcmd >/dev/null 2>&1 && echo "[OK] steamcmd" || echo "[MISSING] steamcmd (required by init)
+ command -v steamcmd >/dev/null 2>&1 && echo "[OK] steamcmd" || echo "[MISSING] steamcmd (required by init)"
  command -v sha256sum >/dev/null 2>&1 && echo "[OK] sha256sum" || echo "[INFO] sha256sum unavailable"
  if command -v lspci >/dev/null 2>&1; then lspci | grep -Ei 'vga|3d|display' || true; else echo "[INFO] pciutils absent"; fi
  if command -v vulkaninfo >/dev/null 2>&1; then vulkaninfo --summary >/dev/null 2>&1 && echo "[OK] Vulkan query" || echo "[FAIL] Vulkan query"; else echo "[INFO] Install vulkan-tools for Vulkan checks"; fi
