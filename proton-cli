@@ -60,7 +60,7 @@ steam_runtime_install(){
  info "[INFO] Downloading official Steam Runtime 4 archive from Valve..."
  curl -fL --retry 3 --retry-delay 2 -o "$archive" "$base/$file" || die "Steam Runtime 4 download failed."
  curl -fL --retry 3 --retry-delay 2 -o "$sums" "$base/SHA256SUMS" || die "Could not download Steam Runtime 4 checksums."
- expected=$(awk -v f="$file" '$2==f {print $1; exit}' "$sums")
+ expected=$(awk -v f="$file" '$2==f || $2=="*" f {print $1; exit}' "$sums")
  [ -n "$expected" ] || die "No SHA-256 entry found for $file."
  actual=$(sha256sum "$archive" | awk '{print $1}')
  [ "$actual" = "$expected" ] || { rm -f "$archive"; die "Steam Runtime 4 SHA-256 mismatch."; }
