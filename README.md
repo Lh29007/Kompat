@@ -9,7 +9,7 @@ A terminal-first, rootless manager for GE-Proton and Windows applications on Lin
 
 - One-command initialization with `proton-cli init`.
 - Install and update GE-Proton in ProtonCLI's private data directory.
-- Install Steam Linux Runtime 4 independently through SteamCMD, without opening the Steam client.
+- Install Steam Linux Runtime 4 directly from Valve’s official archive, without SteamCMD or the Steam client.
 - Keep the managed Steam Runtime separate from any Steam library installation.
 - Keep compressed backups when replacing runtimes.
 - List, select, restore, and manage multiple Proton runtimes.
@@ -27,10 +27,10 @@ A terminal-first, rootless manager for GE-Proton and Windows applications on Lin
 - Linux
 - `sh` and standard archive utilities
 - `curl`, `python3`, and `tar` for GE-Proton installation
-- `steamcmd` for standalone Steam Linux Runtime 4 installation
+- `xz` and `sha256sum` for standalone Steam Linux Runtime 4 installation
 - Optional: `aria2c`, `lspci`, and `vulkaninfo`
 
-SteamCMD is a command-line downloader. ProtonCLI invokes it in anonymous mode with a private install directory. It does not invoke the Steam desktop client or use `steam://` links.
+ProtonCLI downloads the official Steam Runtime 4 archive from Valve’s public repository, verifies its published SHA-256 checksum, and extracts it into its private runtime directory. It does not invoke SteamCMD, the Steam desktop client, or `steam://` links.
 
 ## Installation
 
@@ -143,7 +143,7 @@ sh tests/test-cli.sh
 
 ## Limitations
 
-- Steam Runtime 4 standalone installation requires SteamCMD and a working anonymous Steam content connection.
+- Steam Runtime 4 standalone installation requires access to Valve’s public repository and the `curl`, `xz`, and `sha256sum` utilities.
 - This release provisions Steam Runtime 4 only.
 - Pressure-Vessel container startup also depends on kernel/user-namespace support and host configuration.
 - Direct Proton fallback is not equivalent to Pressure-Vessel container isolation.
