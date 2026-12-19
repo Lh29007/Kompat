@@ -89,6 +89,8 @@ steam_launcher(){
  case "$want" in
   steamrt4)
    d="$RT/SteamLinuxRuntime_4"
+   p="$d/pressure-vessel/bin/steam-runtime-launcher-interface-0"
+   [ -x "$p" ] && { echo "$p"; return 0; }
    p="$d/pressure-vessel/bin/steam-runtime-launcher-interface"
    [ -x "$p" ] && { echo "$p"; return 0; };;
  esac
