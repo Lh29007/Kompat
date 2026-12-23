@@ -137,7 +137,7 @@ If `XDG_DATA_HOME` or `XDG_CONFIG_HOME` is set, Kompat uses those locations inst
 Run the syntax checks and test suite from the repository root:
 
 ```sh
-sh -n proton-cli
+sh -n kompat
 sh -n install.sh
 sh tests/test-cli.sh
 ```
