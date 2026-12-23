@@ -38,25 +38,25 @@ EOF
 runtimes(){ init_dirs; echo "Installed Proton runtimes:"; found=0; for d in "$RT"/*; do [ -x "$d/proton" ] || continue; n=$(basename "$d"); mark=" "; [ "$(cat "$DEF" 2>/dev/null || true)" = "$n" ] && mark="*"; printf ' %s %s\n' "$mark" "$n"; found=1; done; [ "$found" = 1 ] || echo " (none)"; }
 steam_roots(){
  for p in "$HOME/.steam/steam" "$HOME/.local/share/Steam" "$HOME/.steam/root" "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam"; do
-  [ -d "$p/steamapps/common" ] && printf '%s\\n' "$p"
+  [ -d "$p/steamapps/common" ] && printf '%s\n' "$p"
  done
 }
 steam_runtime_list(){
  init_dirs
  found=0
  if [ -d "$RT/SteamLinuxRuntime_4" ]; then
-  printf '%s\\n' "$RT/SteamLinuxRuntime_4 (managed)"
+  printf '%s\n' "$RT/SteamLinuxRuntime_4 (managed)"
   found=1
  fi
  while IFS= read -r root; do
   [ -n "$root" ] || continue
   for d in "$root"/steamapps/common/SteamLinuxRuntime*; do
    [ -d "$d" ] || continue
-   printf '%s\\n' "$d"
+   printf '%s\n' "$d"
    found=1
   done
   d="$root/steamrt64/pv-runtime/steam-runtime-steamrt"
-  if [ -d "$d" ]; then printf '%s\\n' "$d"; found=1; fi
+  if [ -d "$d" ]; then printf '%s\n' "$d"; found=1; fi
  done <<EOF
 $(steam_roots)
 EOF
@@ -82,7 +82,7 @@ steam_runtime_install_standalone(){
  actual=$(sha256sum "$archive" | awk '{print $1}')
  [ "$actual" = "$expected" ] || { rm -f "$archive"; die "Steam Runtime 4 SHA-256 mismatch."; }
  tar -tJf "$archive" >/dev/null 2>&1 || die "Invalid Steam Runtime 4 archive."
- if tar -tJf "$archive" | awk '/^\\// || /(^|\\/)\\.\\.(\\/|$)/ {bad=1} END{exit bad?0:1}'; then die "Unsafe paths in Steam Runtime 4 archive."; fi
+ if tar -tJf "$archive" | awk '/^\// || /(^|\/)\.\.(\/|$)/ {bad=1} END{exit bad?0:1}'; then die "Unsafe paths in Steam Runtime 4 archive."; fi
  stage="$CA/steamrt4-stage"; rm -rf "$stage"; mkdir -p "$stage"
  tar -xJf "$archive" -C "$stage" || { rm -rf "$stage"; die "Could not extract Steam Runtime 4."; }
  source="$stage"; [ -d "$stage/SteamLinuxRuntime_4" ] && source="$stage/SteamLinuxRuntime_4"
@@ -118,7 +118,7 @@ steam_launcher(){
  if [ "$want" = steamrt4 ]; then
   d="$RT/SteamLinuxRuntime_4/pressure-vessel/bin"
   for p in "$d/steam-runtime-launcher-interface-0" "$d/steam-runtime-launcher-interface"; do
-   [ -x "$p" ] && { printf '%s\\n' "$p"; return 0; }
+   [ -x "$p" ] && { printf '%s\n' "$p"; return 0; }
   done
  fi
  while IFS= read -r root; do
@@ -126,11 +126,11 @@ steam_launcher(){
   case "$want" in
    steamrt4)
     for p in "$root/steamrt64/pv-runtime/steam-runtime-steamrt/pressure-vessel/bin/steam-runtime-launcher-interface" "$root"/steamapps/common/SteamLinuxRuntime*/pressure-vessel/bin/steam-runtime-launcher-interface; do
-     [ -x "$p" ] && { printf '%s\\n' "$p"; return 0; }
+     [ -x "$p" ] && { printf '%s\n' "$p"; return 0; }
     done;;
    sniper|soldier|scout)
     p="$root/steamapps/common/SteamLinuxRuntime_$want/pressure-vessel/bin/steam-runtime-launcher-interface"
-    [ -x "$p" ] && { printf '%s\\n' "$p"; return 0; };;
+    [ -x "$p" ] && { printf '%s\n' "$p"; return 0; };;
   esac
  done <<EOF
 $(steam_roots)
