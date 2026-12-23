@@ -1,8 +1,8 @@
-# Kompat
+# Kompat v1.0.0
 
-**Kompat** is a terminal-first, rootless manager for GE-Proton and Windows games on Linux. It manages Proton runtimes, Steam Linux Runtime components, per-game prefixes, backups and launch logs without requiring the Steam desktop client for ordinary game launches.
+**Kompat v1.0.0** is the first major release of **ProtonCLI**, continued under the new name Kompat. It is a terminal-first, rootless manager for GE-Proton and Windows games on Linux. It manages Proton runtimes, Steam Linux Runtime components, per-game prefixes, backups and launch logs without requiring the Steam desktop client for ordinary game launches.
 
-Kompat is an independent project and is not affiliated with Valve.
+Kompat is not affiliated with Valve. The `proton-cli` executable name and existing `proton-cli` data/configuration directories are retained for compatibility with ProtonCLI installations.
 
 ## Features
 
@@ -22,7 +22,7 @@ Kompat is an independent project and is not affiliated with Valve.
 - Keep timestamped launch logs.
 - POSIX `/bin/sh`; rootless installation by default.
 
-> The executable command remains `proton-cli` for compatibility with existing installations and scripts. The project is named **Kompat**.
+> Kompat is **ProtonCLI v1** under its new project name. The executable command remains `proton-cli`, and existing ProtonCLI data/configuration directories are retained so existing installations and scripts keep working.
 
 ## Requirements
 
