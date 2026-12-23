@@ -2,11 +2,11 @@
 
 **Kompat v1.0.0** is the first major release of **ProtonCLI**, continued under the new name Kompat. It is a terminal-first, rootless manager for GE-Proton and Windows games on Linux. It manages Proton runtimes, Steam Linux Runtime components, per-game prefixes, backups and launch logs without requiring the Steam desktop client for ordinary game launches.
 
-Kompat is not affiliated with Valve. The `proton-cli` executable name and existing `proton-cli` data/configuration directories are retained for compatibility with ProtonCLI installations.
+Kompat is not affiliated with Valve. The `kompat` executable name and existing `kompat` data/configuration directories are retained for compatibility with ProtonCLI installations.
 
 ## Features
 
-- One-command initialization with `proton-cli init`.
+- One-command initialization with `kompat init`.
 - Install and update GE-Proton in Kompat's private data directory.
 - Download GE-Proton with aria2c when available, or curl with retry and resume support.
 - Validate downloaded archives and verify SHA-256 when GitHub publishes an asset digest.
@@ -22,7 +22,7 @@ Kompat is not affiliated with Valve. The `proton-cli` executable name and existi
 - Keep timestamped launch logs.
 - POSIX `/bin/sh`; rootless installation by default.
 
-> Kompat is **ProtonCLI v1** under its new project name. The executable command remains `proton-cli`, and existing ProtonCLI data/configuration directories are retained so existing installations and scripts keep working.
+> Kompat is **ProtonCLI v1** under its new project name. The executable command remains `kompat`, and existing ProtonCLI data/configuration directories are retained so existing installations and scripts keep working.
 
 ## Requirements
 
@@ -36,7 +36,7 @@ Kompat downloads the standalone Steam Runtime 4 archive from Valve's public repo
 
 ## Installation
 
-The default installation is rootless and places `proton-cli` in `~/.local/bin`.
+The default installation is rootless and places `kompat` in `~/.local/bin`.
 
 ```sh
 git clone https://github.com/Lh29007/Kompat.git
@@ -51,7 +51,7 @@ If `~/.local/bin` is not already in your `PATH`, add it using the instructions p
 Install the required utilities using your distribution's package manager, then run:
 
 ```sh
-proton-cli init
+kompat init
 ```
 
 This creates Kompat's directories, installs the latest compatible GE-Proton release, downloads Steam Linux Runtime 4 directly from Valve into Kompat's private runtime directory, and sets GE-Proton as the default runtime. It does not start Steam.
@@ -61,14 +61,14 @@ This creates Kompat's directories, installs the latest compatible GE-Proton rele
 Register a Windows game executable and launch it:
 
 ```sh
-proton-cli game add portal2 "$HOME/Games/Portal 2/portal2.exe"
-proton-cli game launch portal2
+kompat game add portal2 "$HOME/Games/Portal 2/portal2.exe"
+kompat game launch portal2
 ```
 
 Update GE-Proton:
 
 ```sh
-proton-cli update --runtime
+kompat update --runtime
 ```
 
 When an update replaces the current runtime, Kompat creates a compressed backup of the previous one.
@@ -76,11 +76,11 @@ When an update replaces the current runtime, Kompat creates a compressed backup 
 ## Runtime management
 
 ```sh
-proton-cli runtime list
-proton-cli runtime default
-proton-cli runtime steam list
-proton-cli runtime steam install 4
-proton-cli runtime versions
+kompat runtime list
+kompat runtime default
+kompat runtime steam list
+kompat runtime steam install 4
+kompat runtime versions
 ```
 
 - Runtime 4 can be installed standalone from Valve's official archive and is stored under Kompat's private data directory.
@@ -93,7 +93,7 @@ When launching a compatible Proton version, Kompat prefers the matching Pressure
 Restore a Proton runtime from an archive:
 
 ```sh
-proton-cli runtime restore /path/to/archive.tar.gz
+kompat runtime restore /path/to/archive.tar.gz
 ```
 
 ## Prefix management
@@ -101,13 +101,13 @@ proton-cli runtime restore /path/to/archive.tar.gz
 Back up a game's prefix:
 
 ```sh
-proton-cli prefix backup portal2
+kompat prefix backup portal2
 ```
 
 Restore a prefix backup:
 
 ```sh
-proton-cli prefix restore portal2 /path/to/backup.tar.gz --yes
+kompat prefix restore portal2 /path/to/backup.tar.gz --yes
 ```
 
 Prefix reset, deletion and restore are destructive operations. Kompat requires explicit confirmation with `--yes` for these operations.
@@ -115,14 +115,14 @@ Prefix reset, deletion and restore are destructive operations. Kompat requires e
 ## Diagnostics
 
 ```sh
-proton-cli doctor
+kompat doctor
 ```
 
 The report includes dependencies, graphics hardware, Vulkan availability, detected Steam Runtimes, managed Proton runtimes and available disk space. Launch logs are stored in Kompat's data directory.
 
 ## Data locations
 
-Kompat follows the XDG base directory settings. The existing `proton-cli` directory names are retained to avoid breaking upgrades:
+Kompat follows the XDG base directory settings. The existing `kompat` directory names are retained to avoid breaking upgrades:
 
 | Data | Default location |
 | --- | --- |
