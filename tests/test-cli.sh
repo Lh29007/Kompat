@@ -35,6 +35,11 @@ chmod +x "$HOME/mockbin/curl"
 PATH="$HOME/mockbin:$PATH" TEST_TMP="$TMP" "$CLI" runtime steam install 4 | grep -q "Installed standalone"
 test -x "$XDG_DATA_HOME/proton-cli/runtimes/SteamLinuxRuntime_4/pressure-vessel/bin/steam-runtime-launcher-interface"
 PATH="$HOME/mockbin:$PATH" "$CLI" runtime steam list | grep -q SteamLinuxRuntime_4
+# Detect Steam-managed runtimes without changing their files.
+mkdir -p "$HOME/.steam/steam/steamapps/common/SteamLinuxRuntime_sniper/pressure-vessel/bin"
+printf '#!/bin/sh\\nexit 0\\n' > "$HOME/.steam/steam/steamapps/common/SteamLinuxRuntime_sniper/pressure-vessel/bin/steam-runtime-launcher-interface"
+chmod +x "$HOME/.steam/steam/steamapps/common/SteamLinuxRuntime_sniper/pressure-vessel/bin/steam-runtime-launcher-interface"
+"$CLI" runtime steam list | grep -q SteamLinuxRuntime_sniper
 cat > "$HOME/mock/proton" <<'MOCK'
 #!/bin/sh
 printf 'MOCK:%s\n' "$*" >> "$MOCK_LOG"
@@ -43,7 +48,7 @@ MOCK
 chmod +x "$HOME/mock/proton"; export MOCK_LOG="$TMP/mock.log"; : > "$MOCK_LOG"
 printf 'fake exe\n' > "$HOME/Games/game.exe"
 sh -n "$CLI"; sh -n "$ROOT/install.sh"
-"$CLI" version | grep -q 0.8.0
+"$CLI" version | grep -q 0.8.1
 "$CLI" help | grep -q "init"
 "$CLI" game add alpha "$HOME/Games/game.exe"
 mkdir -p "$XDG_DATA_HOME/proton-cli/runtimes/mock"; cp "$HOME/mock/proton" "$XDG_DATA_HOME/proton-cli/runtimes/mock/proton"

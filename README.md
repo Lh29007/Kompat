@@ -1,44 +1,46 @@
-# ProtonCLI Experiments
+# Kompat
 
-A terminal-first, rootless manager for GE-Proton and Windows applications on Linux. ProtonCLI manages its own Proton runtime, Steam Linux Runtime files, prefixes, backups, and logs without launching the Steam desktop client.
+**Kompat** is a terminal-first, rootless manager for GE-Proton and Windows games on Linux. It manages Proton runtimes, Steam Linux Runtime components, per-game prefixes, backups and launch logs without requiring the Steam desktop client for ordinary game launches.
 
-> **Note**
-> This is an independent project and is not affiliated with Valve.
+Kompat is an independent project and is not affiliated with Valve.
 
 ## Features
 
 - One-command initialization with `proton-cli init`.
-- Install and update GE-Proton in ProtonCLI's private data directory.
-- Install Steam Linux Runtime 4 directly from Valve’s official archive, without SteamCMD or the Steam client.
-- Keep the managed Steam Runtime separate from any Steam library installation.
-- Keep compressed backups when replacing runtimes.
-- List, select, restore, and manage multiple Proton runtimes.
-- Manage games, per-game runtime selection, and isolated Wine prefixes.
-- Back up, restore, reset, and delete prefixes.
-- Download GE-Proton with aria2c when available, or curl with retry/resume support.
+- Install and update GE-Proton in Kompat's private data directory.
+- Download GE-Proton with aria2c when available, or curl with retry and resume support.
 - Validate downloaded archives and verify SHA-256 when GitHub publishes an asset digest.
-- Run host, Vulkan, dependency, and managed runtime diagnostics.
+- Install Steam Linux Runtime 4 directly from Valve's official archive, without SteamCMD or the Steam client.
+- Detect Steam Runtime installations already managed by the Steam client, including Runtime 4, Sniper, Soldier and Scout layouts.
+- Use the matching Pressure-Vessel launcher when available, with a clearly reported direct-Proton fallback.
+- Keep the standalone Steam Runtime separate from any Steam library installation.
+- Keep compressed backups when replacing Proton runtimes.
+- List, select, restore and manage multiple Proton runtimes.
+- Manage games, per-game runtime selection and isolated Wine prefixes.
+- Back up, restore, reset and delete prefixes.
+- Run host, Vulkan, dependency and Steam Runtime diagnostics.
 - Keep timestamped launch logs.
-- Use POSIX `/bin/sh`.
-- Install without root. No Steam GUI, UMU, or Bottles dependency.
+- POSIX `/bin/sh`; rootless installation by default.
+
+> The executable command remains `proton-cli` for compatibility with existing installations and scripts. The project is named **Kompat**.
 
 ## Requirements
 
 - Linux
 - `sh` and standard archive utilities
-- `curl`, `python3`, and `tar` for GE-Proton installation
-- `xz` and `sha256sum` for standalone Steam Linux Runtime 4 installation
-- Optional: `aria2c`, `lspci`, and `vulkaninfo`
+- `curl`, `python3` and `tar` for GE-Proton installation
+- `curl`, `xz` and `sha256sum` for standalone Steam Linux Runtime 4 installation
+- Optional: `aria2c`, `lspci`, `vulkaninfo` and the Steam client (for requesting Runtime 3 or 2 installation)
 
-ProtonCLI downloads the official Steam Runtime 4 archive from Valve’s public repository, verifies its published SHA-256 checksum, and extracts it into its private runtime directory. It does not invoke SteamCMD, the Steam desktop client, or `steam://` links.
+Kompat downloads the standalone Steam Runtime 4 archive from Valve's public repository, verifies its published SHA-256 checksum, and extracts it into its private runtime directory. Runtime 3 and Runtime 2 installation requests are handed to an existing Steam client. Existing Steam-managed runtimes are detected but never modified.
 
 ## Installation
 
 The default installation is rootless and places `proton-cli` in `~/.local/bin`.
 
 ```sh
-git clone https://github.com/Lh29007/ProtonCLI-experiments.git
-cd ProtonCLI-experiments
+git clone https://github.com/Lh29007/Kompat.git
+cd Kompat
 sh install.sh
 ```
 
@@ -46,15 +48,13 @@ If `~/.local/bin` is not already in your `PATH`, add it using the instructions p
 
 ## First-time setup
 
-Install the `curl`, `xz`, and `sha256sum` utilities using your distribution's package manager, then run:
+Install the required utilities using your distribution's package manager, then run:
 
 ```sh
 proton-cli init
 ```
 
-This creates ProtonCLI's directories, installs the latest compatible GE-Proton release, downloads Steam Linux Runtime 4 directly from Valve into ProtonCLI's private runtime directory, and sets GE-Proton as the default runtime.
-
-The command does not start Steam. It verifies the runtime archive against Valve's published SHA-256 checksum before extracting it.
+This creates Kompat's directories, installs the latest compatible GE-Proton release, downloads Steam Linux Runtime 4 directly from Valve into Kompat's private runtime directory, and sets GE-Proton as the default runtime. It does not start Steam.
 
 ## Quick start
 
@@ -65,13 +65,13 @@ proton-cli game add portal2 "$HOME/Games/Portal 2/portal2.exe"
 proton-cli game launch portal2
 ```
 
-Update the managed GE-Proton runtime:
+Update GE-Proton:
 
 ```sh
 proton-cli update --runtime
 ```
 
-When an update replaces the current runtime, ProtonCLI creates a compressed backup of the previous one.
+When an update replaces the current runtime, Kompat creates a compressed backup of the previous one.
 
 ## Runtime management
 
@@ -83,11 +83,12 @@ proton-cli runtime steam install 4
 proton-cli runtime versions
 ```
 
-Steam Runtime 4 is downloaded from Valve's `latest-public-stable` archive endpoint, checked against `SHA256SUMS`, and installed under ProtonCLI's own data directory. No Steam library is modified.
+- Runtime 4 can be installed standalone from Valve's official archive and is stored under Kompat's private data directory.
+- Runtime 3 and Runtime 2 installation requests are opened through the installed Steam client.
+- Existing Steam-managed Runtime 4, Sniper, Soldier and Scout installations are discovered automatically.
+- GE-Proton 11 and newer target Runtime 4; GE-Proton 8-10 target Sniper; GE-Proton 5-7 target Soldier.
 
-Proton 11 and newer use Steam Runtime 4. Older GE-Proton generations may require Sniper, Soldier, or Scout; this standalone installer currently provisions Runtime 4 only. Do not assume older runtime generations are available in the managed directory.
-
-When launching a compatible Proton version, ProtonCLI uses the managed Pressure-Vessel launcher if present. If it is unavailable, ProtonCLI reports that it is falling back to direct Proton launch. **Direct launch does not provide the same container isolation as Pressure-Vessel.**
+When launching a compatible Proton version, Kompat prefers the matching Pressure-Vessel launcher from its managed Runtime 4 or an existing Steam installation. If no compatible launcher is found, it reports that it is falling back to direct Proton launch. **Direct launch does not provide the same container isolation as Pressure-Vessel.**
 
 Restore a Proton runtime from an archive:
 
@@ -109,7 +110,7 @@ Restore a prefix backup:
 proton-cli prefix restore portal2 /path/to/backup.tar.gz --yes
 ```
 
-Prefix reset and deletion are destructive operations. ProtonCLI requires explicit confirmation with `--yes` for destructive prefix operations.
+Prefix reset, deletion and restore are destructive operations. Kompat requires explicit confirmation with `--yes` for these operations.
 
 ## Diagnostics
 
@@ -117,19 +118,19 @@ Prefix reset and deletion are destructive operations. ProtonCLI requires explici
 proton-cli doctor
 ```
 
-The report includes dependencies, graphics hardware, Vulkan availability, managed Steam Runtime status, and available disk space. Launch logs are stored in the ProtonCLI data directory.
+The report includes dependencies, graphics hardware, Vulkan availability, detected Steam Runtimes, managed Proton runtimes and available disk space. Launch logs are stored in Kompat's data directory.
 
 ## Data locations
 
-ProtonCLI follows the XDG base directory settings:
+Kompat follows the XDG base directory settings. The existing `proton-cli` directory names are retained to avoid breaking upgrades:
 
 | Data | Default location |
 | --- | --- |
-| GE-Proton, Steam Runtime 4, games, prefixes, logs, cache, and backups | `~/.local/share/proton-cli/` |
+| GE-Proton, managed Steam Runtime 4, games, prefixes, logs, cache and backups | `~/.local/share/proton-cli/` |
 | Configuration | `~/.config/proton-cli/` |
 | Default runtime selection | `~/.config/proton-cli/default-runtime` |
 
-If `XDG_DATA_HOME` or `XDG_CONFIG_HOME` is set, ProtonCLI uses those locations instead of the defaults.
+If `XDG_DATA_HOME` or `XDG_CONFIG_HOME` is set, Kompat uses those locations instead of the defaults.
 
 ## Tests
 
@@ -143,13 +144,13 @@ sh tests/test-cli.sh
 
 ## Limitations
 
-- Steam Runtime 4 standalone installation requires access to Valve’s public repository and the `curl`, `xz`, and `sha256sum` utilities.
-- This release provisions Steam Runtime 4 only.
-- Pressure-Vessel container startup also depends on kernel/user-namespace support and host configuration.
+- Standalone Steam Runtime installation currently provisions Runtime 4 only.
+- Standalone Runtime 4 installation requires access to Valve's public repository and the `curl`, `xz` and `sha256sum` utilities.
+- Runtime 3 and Runtime 2 installation requests require an installed Steam client.
+- Pressure-Vessel startup also depends on kernel/user-namespace support and host configuration.
 - Direct Proton fallback is not equivalent to Pressure-Vessel container isolation.
-- SHA-256 verification is available only when the GitHub release API publishes an asset digest.
-- Vulkan diagnostics cannot guarantee that a particular game will work.
-- Anti-cheat compatibility depends on the game.
+- SHA-256 verification for GE-Proton is available only when the GitHub release API publishes an asset digest.
+- Vulkan diagnostics cannot guarantee that a particular game will work; anti-cheat compatibility depends on the game.
 
 ## License
 

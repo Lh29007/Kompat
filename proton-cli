@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-VERSION=0.8.0
+VERSION=0.8.1
 DATA_HOME=${XDG_DATA_HOME:-"$HOME/.local/share"}
 CONF_HOME=${XDG_CONFIG_HOME:-"$HOME/.config"}
 BASE="$DATA_HOME/proton-cli"; CFG="$CONF_HOME/proton-cli"
@@ -20,7 +20,7 @@ backup_runtime(){ n=$1; [ -d "$RT/$n" ] || return 0; stamp=$(date -u '+%Y%m%dT%H
 runtime_remove(){ [ -n "${1:-}" ] || die "Usage: runtime remove NAME"; rtpath "$1" >/dev/null; [ "$(cat "$DEF" 2>/dev/null || true)" != "$1" ] || rm -f "$DEF"; rm -rf "$RT/${1:?}"; info "[OK] Removed runtime $1"; }
 getrt(){ n=$(val runtime "$(conf "$1")" || true); [ -n "$n" ] || n=$(defrt || true); [ -n "$n" ] || die "No Proton runtime. Run proton-cli init"; rtpath "$n"; }
 help(){ cat <<'EOF'
-ProtonCLI 0.8.0
+Kompat 0.8.1
 init                            Install GE-Proton and standalone Steam Runtime 4
 install                         Install latest compatible GE-Proton
 update --runtime                Update GE-Proton and archive the previous default
@@ -36,12 +36,33 @@ doctor | logs [ID] | version | help
 EOF
 }
 runtimes(){ init_dirs; echo "Installed Proton runtimes:"; found=0; for d in "$RT"/*; do [ -x "$d/proton" ] || continue; n=$(basename "$d"); mark=" "; [ "$(cat "$DEF" 2>/dev/null || true)" = "$n" ] && mark="*"; printf ' %s %s\n' "$mark" "$n"; found=1; done; [ "$found" = 1 ] || echo " (none)"; }
+steam_roots(){
+ for p in "$HOME/.steam/steam" "$HOME/.local/share/Steam" "$HOME/.steam/root" "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam"; do
+  [ -d "$p/steamapps/common" ] && printf '%s\\n' "$p"
+ done
+}
 steam_runtime_list(){
  init_dirs
- d="$RT/SteamLinuxRuntime_4"
- if [ -d "$d" ]; then echo "$d"; else echo "No managed Steam Linux Runtime installed."; fi
+ found=0
+ if [ -d "$RT/SteamLinuxRuntime_4" ]; then
+  printf '%s\\n' "$RT/SteamLinuxRuntime_4 (managed)"
+  found=1
+ fi
+ while IFS= read -r root; do
+  [ -n "$root" ] || continue
+  for d in "$root"/steamapps/common/SteamLinuxRuntime*; do
+   [ -d "$d" ] || continue
+   printf '%s\\n' "$d"
+   found=1
+  done
+  d="$root/steamrt64/pv-runtime/steam-runtime-steamrt"
+  if [ -d "$d" ]; then printf '%s\\n' "$d"; found=1; fi
+ done <<EOF
+$(steam_roots)
+EOF
+ [ "$found" = 1 ] || echo "No Steam Linux Runtime installation detected."
 }
-steam_runtime_install(){
+steam_runtime_install_standalone(){
  version=${1:-4}
  [ "$version" = 4 ] || die "Standalone installation currently supports Steam Runtime 4 only."
  command -v curl >/dev/null 2>&1 || die "curl is required to download Steam Runtime 4."
@@ -51,11 +72,7 @@ steam_runtime_install(){
  init_dirs
  base="https://repo.steampowered.com/steamrt4/images/latest-public-stable"
  arch=$(uname -m)
- case "$arch" in
-  x86_64) file="SteamLinuxRuntime_4.tar.xz";;
-  aarch64) file="SteamLinuxRuntime_4-arm64.tar.xz";;
-  *) die "Unsupported architecture for Steam Runtime 4: $arch";;
- esac
+ case "$arch" in x86_64) file="SteamLinuxRuntime_4.tar.xz";; aarch64) file="SteamLinuxRuntime_4-arm64.tar.xz";; *) die "Unsupported architecture for Steam Runtime 4: $arch";; esac
  archive="$CA/$file"; sums="$CA/steamrt4-SHA256SUMS"
  info "[INFO] Downloading official Steam Runtime 4 archive from Valve..."
  curl -fL --retry 3 --retry-delay 2 -o "$archive" "$base/$file" || die "Steam Runtime 4 download failed."
@@ -65,11 +82,10 @@ steam_runtime_install(){
  actual=$(sha256sum "$archive" | awk '{print $1}')
  [ "$actual" = "$expected" ] || { rm -f "$archive"; die "Steam Runtime 4 SHA-256 mismatch."; }
  tar -tJf "$archive" >/dev/null 2>&1 || die "Invalid Steam Runtime 4 archive."
- if tar -tJf "$archive" | awk '/^\// || /(^|\/)\.\.(\/|$)/ {bad=1} END{exit bad?0:1}'; then die "Unsafe paths in Steam Runtime 4 archive."; fi
+ if tar -tJf "$archive" | awk '/^\\// || /(^|\\/)\\.\\.(\\/|$)/ {bad=1} END{exit bad?0:1}'; then die "Unsafe paths in Steam Runtime 4 archive."; fi
  stage="$CA/steamrt4-stage"; rm -rf "$stage"; mkdir -p "$stage"
  tar -xJf "$archive" -C "$stage" || { rm -rf "$stage"; die "Could not extract Steam Runtime 4."; }
- source="$stage"
- [ -d "$stage/SteamLinuxRuntime_4" ] && source="$stage/SteamLinuxRuntime_4"
+ source="$stage"; [ -d "$stage/SteamLinuxRuntime_4" ] && source="$stage/SteamLinuxRuntime_4"
  [ -d "$source/pressure-vessel" ] || { rm -rf "$stage"; die "Archive does not contain a valid pressure-vessel runtime."; }
  target="$RT/SteamLinuxRuntime_4"
  if [ -d "$target" ]; then
@@ -80,20 +96,45 @@ steam_runtime_install(){
  if [ "$source" = "$stage" ]; then mv "$stage" "$target"; else mv "$source" "$target"; rm -rf "$stage"; fi
  info "[OK] Installed standalone Steam Linux Runtime 4: $target"
 }
+steam_runtime_install(){
+ case "${1:-4}" in
+  4) steam_runtime_install_standalone 4;;
+  3) id=1628350;;
+  2) id=1391110;;
+  *) die "Use: runtime steam install 4|3|2";;
+ esac
+ if [ "${1:-4}" != 4 ]; then
+  command -v steam >/dev/null 2>&1 || die "Steam command not found. Open steam://install/$id in Steam to install Runtime $1."
+  steam "steam://install/$id" >/dev/null 2>&1 || die "Could not open Steam runtime installer"
+  info "[OK] Requested Steam Linux Runtime $1 through Steam."
+ fi
+}
 runtime_generation(){
  n=$(basename "$1"); major=$(printf '%s' "$n" | sed -n 's/^GE-Proton\([0-9][0-9]*\).*/\1/p')
  case "$major" in '' ) echo "unknown";; * ) if [ "$major" -ge 11 ]; then echo "steamrt4"; elif [ "$major" -ge 8 ]; then echo "sniper"; elif [ "$major" -ge 5 ]; then echo "soldier"; else echo "scout"; fi;; esac
 }
 steam_launcher(){
  want=$1
- case "$want" in
-  steamrt4)
-   d="$RT/SteamLinuxRuntime_4"
-   p="$d/pressure-vessel/bin/steam-runtime-launcher-interface-0"
-   [ -x "$p" ] && { echo "$p"; return 0; }
-   p="$d/pressure-vessel/bin/steam-runtime-launcher-interface"
-   [ -x "$p" ] && { echo "$p"; return 0; };;
- esac
+ if [ "$want" = steamrt4 ]; then
+  d="$RT/SteamLinuxRuntime_4/pressure-vessel/bin"
+  for p in "$d/steam-runtime-launcher-interface-0" "$d/steam-runtime-launcher-interface"; do
+   [ -x "$p" ] && { printf '%s\\n' "$p"; return 0; }
+  done
+ fi
+ while IFS= read -r root; do
+  [ -n "$root" ] || continue
+  case "$want" in
+   steamrt4)
+    for p in "$root/steamrt64/pv-runtime/steam-runtime-steamrt/pressure-vessel/bin/steam-runtime-launcher-interface" "$root"/steamapps/common/SteamLinuxRuntime*/pressure-vessel/bin/steam-runtime-launcher-interface; do
+     [ -x "$p" ] && { printf '%s\\n' "$p"; return 0; }
+    done;;
+   sniper|soldier|scout)
+    p="$root/steamapps/common/SteamLinuxRuntime_$want/pressure-vessel/bin/steam-runtime-launcher-interface"
+    [ -x "$p" ] && { printf '%s\\n' "$p"; return 0; };;
+  esac
+ done <<EOF
+$(steam_roots)
+EOF
  return 1
 }
 install_ge(){
@@ -167,10 +208,9 @@ doctor(){
  command -v aria2c >/dev/null 2>&1 && echo "[OK] aria2c" || echo "[INFO] aria2c absent; curl fallback"
  command -v xz >/dev/null 2>&1 && echo "[OK] xz" || echo "[MISSING] xz"
  command -v sha256sum >/dev/null 2>&1 && echo "[OK] sha256sum" || echo "[MISSING] sha256sum (required by runtime install)"
- command -v sha256sum >/dev/null 2>&1 && echo "[OK] sha256sum" || echo "[INFO] sha256sum unavailable"
  if command -v lspci >/dev/null 2>&1; then lspci | grep -Ei 'vga|3d|display' || true; else echo "[INFO] pciutils absent"; fi
  if command -v vulkaninfo >/dev/null 2>&1; then vulkaninfo --summary >/dev/null 2>&1 && echo "[OK] Vulkan query" || echo "[FAIL] Vulkan query"; else echo "[INFO] Install vulkan-tools for Vulkan checks"; fi
- echo "Managed Steam Runtime:"; steam_runtime_list
+ echo "Detected and managed Steam Runtimes:"; steam_runtime_list
  runtimes; df -h "$BASE" 2>/dev/null | sed -n '1,2p' || true
 }
 showlogs(){ id=${1:-}; if [ -n "$id" ]; then valid "$id" || die "Invalid ID"; set -- "$LG/$id"-*.log; else set -- "$LG"/*.log; fi; found=0; for f do [ -f "$f" ] || continue; echo "$f"; found=1; done; [ "$found" = 1 ] || echo "No logs"; }
@@ -181,7 +221,7 @@ init_command(){
  init_dirs
  install_ge
  steam_runtime_install 4
- info "[OK] ProtonCLI initialized."
+ info "[OK] Kompat initialized."
 }
 cmd=${1:-help}
 case "$cmd" in
