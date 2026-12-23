@@ -1,42 +1,55 @@
-# Kompat v1.0.0
+# 👋 Bienvenue sur Kompat !
 
-**Kompat v1.0.0** is the first major release of **ProtonCLI**, continued under the new name Kompat. It is a terminal-first, rootless manager for GE-Proton and Windows games on Linux. It manages Proton runtimes, Steam Linux Runtime components, per-game prefixes, backups and launch logs without requiring the Steam desktop client for ordinary game launches.
+**Kompat 1.0.0, c'est ProtonCLI qui grandit et prend un nouveau nom.**  
+Un outil en ligne de commande pour gérer GE-Proton, les Steam Linux Runtimes et tes jeux Windows sous Linux, sans avoir besoin de lancer le client Steam à chaque fois.
 
-Kompat is not affiliated with Valve. The `kompat` executable name and existing `kompat` data/configuration directories are retained for compatibility with ProtonCLI installations.
+L'idée est simple : te laisser gérer tes runtimes, tes préfixes Wine et tes sauvegardes depuis le terminal, sans installation compliquée ni droits administrateur.
 
-## Features
+> Kompat est **ProtonCLI v1**. Seul le nom du projet et la commande changent : les anciens dossiers de données et de configuration sont conservés pour ne pas casser les installations existantes.
 
-- One-command initialization with `kompat init`.
-- Install and update GE-Proton in Kompat's private data directory.
-- Download GE-Proton with aria2c when available, or curl with retry and resume support.
-- Validate downloaded archives and verify SHA-256 when GitHub publishes an asset digest.
-- Install Steam Linux Runtime 4 directly from Valve's official archive, without SteamCMD or the Steam client.
-- Detect Steam Runtime installations already managed by the Steam client, including Runtime 4, Sniper, Soldier and Scout layouts.
-- Use the matching Pressure-Vessel launcher when available, with a clearly reported direct-Proton fallback.
-- Keep the standalone Steam Runtime separate from any Steam library installation.
-- Keep compressed backups when replacing Proton runtimes.
-- List, select, restore and manage multiple Proton runtimes.
-- Manage games, per-game runtime selection and isolated Wine prefixes.
-- Back up, restore, reset and delete prefixes.
-- Run host, Vulkan, dependency and Steam Runtime diagnostics.
-- Keep timestamped launch logs.
-- POSIX `/bin/sh`; rootless installation by default.
+## ✨ Ce que Kompat sait faire
 
-> Kompat is **ProtonCLI v1** under its new project name. The executable command remains `kompat`, and existing ProtonCLI data/configuration directories are retained so existing installations and scripts keep working.
+- 🚀 Initialiser l'environnement avec une seule commande : `kompat init`.
+- 🎮 Installer et mettre à jour GE-Proton dans son propre dossier.
+- 📦 Télécharger les archives avec `aria2c` si disponible, sinon avec `curl` (reprise et nouvelles tentatives incluses).
+- 🔎 Vérifier les archives et leur empreinte SHA-256 lorsque GitHub la fournit.
+- 🧰 Installer Steam Linux Runtime 4 directement depuis l'archive officielle de Valve.
+- 🧭 Détecter les runtimes déjà installés par Steam : Runtime 4, Sniper, Soldier et Scout.
+- 📦 Utiliser Pressure-Vessel quand un lanceur compatible est disponible, avec un repli direct vers Proton clairement signalé.
+- 💾 Sauvegarder les anciens runtimes avant leur remplacement.
+- 🗂️ Gérer plusieurs versions de Proton et choisir celle utilisée par chaque jeu.
+- 🧪 Créer, sauvegarder, restaurer et gérer des préfixes Wine séparés par jeu.
+- 🩺 Diagnostiquer les dépendances, Vulkan, le matériel graphique et les runtimes.
+- 📝 Conserver des journaux de lancement horodatés.
+- 🔐 Fonctionner sans root, avec une installation utilisateur.
 
-## Requirements
+Kompat n'est pas affilié à Valve.
 
-- Linux
-- `sh` and standard archive utilities
-- `curl`, `python3` and `tar` for GE-Proton installation
-- `curl`, `xz` and `sha256sum` for standalone Steam Linux Runtime 4 installation
-- Optional: `aria2c`, `lspci`, `vulkaninfo` and the Steam client (for requesting Runtime 3 or 2 installation)
+## 🐧 Prérequis
 
-Kompat downloads the standalone Steam Runtime 4 archive from Valve's public repository, verifies its published SHA-256 checksum, and extracts it into its private runtime directory. Runtime 3 and Runtime 2 installation requests are handed to an existing Steam client. Existing Steam-managed runtimes are detected but never modified.
+- Une distribution Linux.
+- `sh` et les utilitaires d'archives habituels.
+- `curl`, `python3` et `tar` pour installer GE-Proton.
+- `curl`, `xz` et `sha256sum` pour installer Steam Linux Runtime 4.
+- En option : `aria2c`, `lspci`, `vulkaninfo` et le client Steam.
 
-## Installation
+Kompat télécharge Runtime 4 depuis le dépôt public de Valve, vérifie son SHA-256 publié puis l'installe dans son espace privé. Les demandes d'installation de Runtime 3 et Runtime 2 passent par un client Steam déjà installé. Les runtimes gérés par Steam sont détectés, mais Kompat ne les modifie pas.
 
-The default installation is rootless and places `kompat` in `~/.local/bin`.
+## 📥 Installation
+
+### Installation rapide avec curl
+
+Pas besoin de cloner le dépôt : cette commande récupère le script d'installation du projet et l'exécute.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Lh29007/Kompat/main/install.sh | sh
+```
+
+Le script télécharge automatiquement le binaire `kompat`, vérifie sa syntaxe puis l'installe dans `~/.local/bin` par défaut. Il supprime aussi l'ancien exécutable `proton-cli` de ce même dossier s'il existe.
+
+### Installation depuis le dépôt
+
+Tu préfères garder une copie du projet sous la main ? Aucun souci :
 
 ```sh
 git clone https://github.com/Lh29007/Kompat.git
@@ -44,36 +57,38 @@ cd Kompat
 sh install.sh
 ```
 
-If `~/.local/bin` is not already in your `PATH`, add it using the instructions printed by the installer, then open a new terminal or reload your shell configuration.
+Tu peux personnaliser le dossier d'installation avec `KOMPAT_INSTALL_DIR`. L'ancien nom de variable `PROTONCLI_INSTALL_DIR` reste accepté pour compatibilité.
 
-## First-time setup
+Si `~/.local/bin` n'est pas dans ton `PATH`, ajoute-le à ton profil shell comme indiqué par le script, puis recharge ton terminal.
 
-Install the required utilities using your distribution's package manager, then run:
+## 🚦 Premier démarrage
+
+Une fois Kompat installé, lance simplement :
 
 ```sh
 kompat init
 ```
 
-This creates Kompat's directories, installs the latest compatible GE-Proton release, downloads Steam Linux Runtime 4 directly from Valve into Kompat's private runtime directory, and sets GE-Proton as the default runtime. It does not start Steam.
+Cette commande prépare les dossiers, installe la dernière version compatible de GE-Proton, récupère Steam Linux Runtime 4 dans le dossier privé de Kompat et définit GE-Proton comme runtime par défaut. Elle ne démarre pas Steam.
 
-## Quick start
+## 🎮 En pratique
 
-Register a Windows game executable and launch it:
+Enregistrer un jeu puis le lancer :
 
 ```sh
 kompat game add portal2 "$HOME/Games/Portal 2/portal2.exe"
 kompat game launch portal2
 ```
 
-Update GE-Proton:
+Mettre GE-Proton à jour :
 
 ```sh
 kompat update --runtime
 ```
 
-When an update replaces the current runtime, Kompat creates a compressed backup of the previous one.
+Quand une mise à jour remplace le runtime actuel, Kompat crée une sauvegarde compressée de l'ancienne version.
 
-## Runtime management
+## 🧩 Gérer les runtimes
 
 ```sh
 kompat runtime list
@@ -83,58 +98,60 @@ kompat runtime steam install 4
 kompat runtime versions
 ```
 
-- Runtime 4 can be installed standalone from Valve's official archive and is stored under Kompat's private data directory.
-- Runtime 3 and Runtime 2 installation requests are opened through the installed Steam client.
-- Existing Steam-managed Runtime 4, Sniper, Soldier and Scout installations are discovered automatically.
-- GE-Proton 11 and newer target Runtime 4; GE-Proton 8-10 target Sniper; GE-Proton 5-7 target Soldier.
+- Runtime 4 peut être installé directement depuis l'archive officielle de Valve.
+- Les demandes d'installation de Runtime 3 et Runtime 2 sont transmises au client Steam.
+- Les installations Steam existantes de Runtime 4, Sniper, Soldier et Scout sont détectées automatiquement.
+- GE-Proton 11 et versions ultérieures ciblent Runtime 4 ; GE-Proton 8 à 10 ciblent Sniper ; GE-Proton 5 à 7 ciblent Soldier.
 
-When launching a compatible Proton version, Kompat prefers the matching Pressure-Vessel launcher from its managed Runtime 4 or an existing Steam installation. If no compatible launcher is found, it reports that it is falling back to direct Proton launch. **Direct launch does not provide the same container isolation as Pressure-Vessel.**
+Kompat privilégie le lanceur Pressure-Vessel correspondant lorsqu'il est disponible. Sinon, il indique qu'il passe au lancement direct de Proton. Attention : ce lancement direct n'offre pas le même isolement que Pressure-Vessel.
 
-Restore a Proton runtime from an archive:
+Restaurer un runtime depuis une archive :
 
 ```sh
-kompat runtime restore /path/to/archive.tar.gz
+kompat runtime restore /chemin/vers/archive.tar.gz
 ```
 
-## Prefix management
+## 💾 Préfixes et sauvegardes
 
-Back up a game's prefix:
+Sauvegarder le préfixe d'un jeu :
 
 ```sh
 kompat prefix backup portal2
 ```
 
-Restore a prefix backup:
+Restaurer une sauvegarde :
 
 ```sh
-kompat prefix restore portal2 /path/to/backup.tar.gz --yes
+kompat prefix restore portal2 /chemin/vers/backup.tar.gz --yes
 ```
 
-Prefix reset, deletion and restore are destructive operations. Kompat requires explicit confirmation with `--yes` for these operations.
+La réinitialisation, la suppression et la restauration d'un préfixe peuvent remplacer des données. Kompat demande donc une confirmation explicite avec `--yes` pour ces opérations.
 
-## Diagnostics
+## 🩺 Diagnostic
+
+Un souci de dépendance ou de runtime ? Commence par :
 
 ```sh
 kompat doctor
 ```
 
-The report includes dependencies, graphics hardware, Vulkan availability, detected Steam Runtimes, managed Proton runtimes and available disk space. Launch logs are stored in Kompat's data directory.
+Le rapport examine les dépendances, le matériel graphique, Vulkan, les Steam Runtimes détectés, les runtimes Proton gérés et l'espace disque disponible. Les journaux de lancement sont conservés dans le dossier de données de Kompat.
 
-## Data locations
+## 📁 Où sont stockées les données ?
 
-Kompat follows the XDG base directory settings. The existing `kompat` directory names are retained to avoid breaking upgrades:
+Kompat respecte les variables XDG. Les anciens noms de dossiers sont volontairement conservés pour faciliter la transition depuis ProtonCLI.
 
-| Data | Default location |
+| Contenu | Emplacement par défaut |
 | --- | --- |
-| GE-Proton, managed Steam Runtime 4, games, prefixes, logs, cache and backups | `~/.local/share/proton-cli/` |
+| GE-Proton, Runtime 4 géré, jeux, préfixes, journaux, cache et sauvegardes | `~/.local/share/proton-cli/` |
 | Configuration | `~/.config/proton-cli/` |
-| Default runtime selection | `~/.config/proton-cli/default-runtime` |
+| Sélection du runtime par défaut | `~/.config/proton-cli/default-runtime` |
 
-If `XDG_DATA_HOME` or `XDG_CONFIG_HOME` is set, Kompat uses those locations instead of the defaults.
+Si `XDG_DATA_HOME` ou `XDG_CONFIG_HOME` est défini, Kompat utilise ces emplacements à la place.
 
-## Tests
+## 🧪 Lancer les tests
 
-Run the syntax checks and test suite from the repository root:
+Depuis la racine du dépôt :
 
 ```sh
 sh -n kompat
@@ -142,16 +159,20 @@ sh -n install.sh
 sh tests/test-cli.sh
 ```
 
-## Limitations
+## ⚠️ À savoir
 
-- Standalone Steam Runtime installation currently provisions Runtime 4 only.
-- Standalone Runtime 4 installation requires access to Valve's public repository and the `curl`, `xz` and `sha256sum` utilities.
-- Runtime 3 and Runtime 2 installation requests require an installed Steam client.
-- Pressure-Vessel startup also depends on kernel/user-namespace support and host configuration.
-- Direct Proton fallback is not equivalent to Pressure-Vessel container isolation.
-- SHA-256 verification for GE-Proton is available only when the GitHub release API publishes an asset digest.
-- Vulkan diagnostics cannot guarantee that a particular game will work; anti-cheat compatibility depends on the game.
+- L'installation autonome ne provisionne actuellement que Steam Linux Runtime 4.
+- Runtime 4 nécessite l'accès au dépôt public de Valve ainsi que `curl`, `xz` et `sha256sum`.
+- Installer Runtime 3 ou Runtime 2 nécessite le client Steam.
+- Pressure-Vessel dépend aussi de la prise en charge des user namespaces et de la configuration de l'hôte.
+- Le lancement direct de Proton n'est pas équivalent à l'isolation de Pressure-Vessel.
+- La vérification SHA-256 de GE-Proton n'est possible que si l'API GitHub fournit le condensat de l'archive.
+- Un diagnostic Vulkan ne garantit pas la compatibilité de chaque jeu. La compatibilité anti-triche dépend du jeu.
 
-## License
+## 📜 Licence
 
 MIT
+
+---
+
+Merci d'essayer Kompat ! Les retours, idées et contributions sont les bienvenus. 💙
