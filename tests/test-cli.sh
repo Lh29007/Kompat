@@ -68,4 +68,5 @@ if "$CLI" runtime list | grep -q mock; then exit 1; fi
 # Rootless installer defaults to HOME/.local/bin.
 sh "$ROOT/install.sh"
 test -x "$HOME/.local/bin/kompat"
+test ! -e "$HOME/.local/bin/proton-cli"
 echo "All Kompat integration tests passed."
