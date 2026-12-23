@@ -37,7 +37,7 @@ test -x "$XDG_DATA_HOME/proton-cli/runtimes/SteamLinuxRuntime_4/pressure-vessel/
 PATH="$HOME/mockbin:$PATH" "$CLI" runtime steam list | grep -q SteamLinuxRuntime_4
 # Detect Steam-managed runtimes without changing their files.
 mkdir -p "$HOME/.steam/steam/steamapps/common/SteamLinuxRuntime_sniper/pressure-vessel/bin"
-printf '#!/bin/sh\\nexit 0\\n' > "$HOME/.steam/steam/steamapps/common/SteamLinuxRuntime_sniper/pressure-vessel/bin/steam-runtime-launcher-interface"
+printf '#!/bin/sh\nexit 0\n' > "$HOME/.steam/steam/steamapps/common/SteamLinuxRuntime_sniper/pressure-vessel/bin/steam-runtime-launcher-interface"
 chmod +x "$HOME/.steam/steam/steamapps/common/SteamLinuxRuntime_sniper/pressure-vessel/bin/steam-runtime-launcher-interface"
 "$CLI" runtime steam list | grep -q SteamLinuxRuntime_sniper
 cat > "$HOME/mock/proton" <<'MOCK'
